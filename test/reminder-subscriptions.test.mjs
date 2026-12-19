@@ -44,7 +44,7 @@ function verifiedUserResponse() {
 }
 
 function request(body, method = "POST") {
-  return new Request("https://eckam.netlify.app/.netlify/functions/reminder-subscriptions", {
+  return new Request("https://unit-test.invalid/.netlify/functions/reminder-subscriptions", {
     method,
     headers: {
       Authorization: "Bearer test-access-token",
@@ -58,7 +58,7 @@ test("refuses requests without an authenticated Supabase session", async () => {
   globalThis.fetch = async () => {
     throw new Error("Fetch must not be called without a bearer token.");
   };
-  const response = await handler(new Request("https://eckam.netlify.app/.netlify/functions/reminder-subscriptions"));
+  const response = await handler(new Request("https://unit-test.invalid/.netlify/functions/reminder-subscriptions"));
   assert.equal(response.status, 401);
 });
 
