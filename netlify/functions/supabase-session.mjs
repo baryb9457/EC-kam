@@ -2,7 +2,7 @@ import {
   getBearerToken,
   getSupabaseConfig,
   getSupabaseUser,
-  hasVerifiedContacts,
+  hasVerifiedEmail,
   isConfiguredAdmin,
   isSupabaseUserBanned,
   jsonResponse
@@ -36,8 +36,8 @@ export default async function handler(request) {
   if (!user) {
     return jsonResponse({ error: "The Supabase session is invalid or expired." }, 401);
   }
-  if (!hasVerifiedContacts(user)) {
-    return jsonResponse({ error: "Both the email and phone number must be verified." }, 403);
+  if (!hasVerifiedEmail(user)) {
+    return jsonResponse({ error: "Your email address must be verified." }, 403);
   }
   if (isSupabaseUserBanned(user)) {
     return jsonResponse({ error: "Ce compte a été suspendu par un administrateur.", code: "account_suspended" }, 403);

@@ -682,6 +682,13 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.admin-user-name {
+  display: block;
+  margin-bottom: 3px;
+  color: #354361;
+  font-size: 10px;
+}
+
 .admin-user-email {
   color: #354361;
   font-size: 10px;

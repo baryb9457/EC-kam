@@ -35,8 +35,8 @@ export async function getSupabaseUser(accessToken, config) {
   return response.json();
 }
 
-export function hasVerifiedContacts(user) {
-  return Boolean(user.email_confirmed_at && user.phone_confirmed_at);
+export function hasVerifiedEmail(user) {
+  return Boolean(user.email_confirmed_at);
 }
 
 export function isSupabaseUserBanned(user) {

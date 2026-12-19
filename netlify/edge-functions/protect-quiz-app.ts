@@ -38,8 +38,8 @@ export default async function handler(request, context) {
   }
 
   const user = await response.json();
-  if (!user.email_confirmed_at || !user.phone_confirmed_at) {
-    return deny(403, "Both email and phone verification are required.");
+  if (!user.email_confirmed_at) {
+    return deny(403, "Email confirmation is required.");
   }
   const bannedUntil = Date.parse(user.banned_until || "");
   if (Number.isFinite(bannedUntil) && bannedUntil > Date.now()) {

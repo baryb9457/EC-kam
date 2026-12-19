@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f9fc">
-    <meta name="description" content="Créez un compte avec votre e-mail et votre téléphone pour réviser les principes et les valeurs de la République.">
+    <meta name="description" content="Créez un compte avec vos coordonnées pour réviser les principes et les valeurs de la République.">
     <title>Révision civique — QCM</title>
     <link rel="stylesheet" href="styles.css">
     <script src="auth.js" defer></script>
@@ -21,7 +21,7 @@
         </a>
         <p class="eyebrow auth-eyebrow"><span class="eyebrow-dot"></span> Accès au QCM</p>
         <h1 id="loginTitle">Connectez-vous pour réviser</h1>
-        <p class="auth-copy">Créez un compte ou connectez-vous. L’e-mail et le téléphone doivent être vérifiés avant d’accéder au QCM.</p>
+        <p class="auth-copy">Créez un compte ou connectez-vous. Seule la confirmation de votre adresse e-mail est nécessaire pour accéder au QCM.</p>
         <div id="authForms" hidden>
           <form id="signInForm" class="auth-form">
             <label class="auth-field" for="signInEmail">Adresse e-mail</label>
@@ -33,6 +33,10 @@
           </form>
 
           <form id="signUpForm" class="auth-form" hidden>
+            <label class="auth-field" for="signUpFirstName">Prénom</label>
+            <input id="signUpFirstName" name="firstName" type="text" autocomplete="given-name" maxlength="80" required>
+            <label class="auth-field" for="signUpLastName">Nom</label>
+            <input id="signUpLastName" name="lastName" type="text" autocomplete="family-name" maxlength="80" required>
             <label class="auth-field" for="signUpEmail">Adresse e-mail</label>
             <input id="signUpEmail" name="email" type="email" autocomplete="email" required>
             <label class="auth-field" for="signUpPhone">Téléphone (format international)</label>
@@ -47,25 +51,8 @@
           <button class="button button-secondary auth-google" id="googleSignIn" type="button" hidden>Continuer avec Google</button>
         </div>
 
-        <section id="phoneVerification" class="phone-verification" aria-labelledby="phoneTitle" hidden>
-          <h2 id="phoneTitle">Vérifiez votre téléphone</h2>
-          <p>Un code sera envoyé par SMS. Des frais de messagerie peuvent s’appliquer selon votre opérateur.</p>
-          <form id="phoneForm" class="auth-form">
-            <label class="auth-field" for="verifyPhoneNumber">Téléphone (format international)</label>
-            <input id="verifyPhoneNumber" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+33612345678" pattern="\+[1-9][0-9]{7,14}" required>
-            <button class="button button-primary auth-submit" type="submit">Envoyer le code SMS</button>
-          </form>
-          <form id="phoneOtpForm" class="auth-form" hidden>
-            <label class="auth-field" for="phoneOtpCode">Code reçu par SMS</label>
-            <input id="phoneOtpCode" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-            <button class="button button-primary auth-submit" type="submit">Vérifier le téléphone</button>
-            <button class="inline-button resend-button" id="resendPhoneOtp" type="button">Renvoyer le code</button>
-          </form>
-          <button class="inline-button back-to-login" id="returnToLogin" type="button">Retour à la connexion</button>
-        </section>
-
         <p id="authStatus" class="auth-status" role="status" aria-live="polite">Chargement de la configuration du compte…</p>
-        <p class="auth-footnote">La progression est conservée sur cet appareil. La vérification du téléphone nécessite un service SMS configuré dans Supabase.</p>
+        <p class="auth-footnote">Un lien de confirmation sera envoyé à votre adresse e-mail. Votre numéro de téléphone est demandé à l’inscription, mais ne sera pas vérifié.</p>
       </section>
     </main>
 
@@ -114,14 +101,14 @@
             </div>
             <button class="button button-secondary" id="refreshUsers" type="button">Actualiser</button>
           </div>
-          <p class="admin-description">Vérifiez les coordonnées et confirmations. La suspension bloque l’accès sans supprimer le compte ni ses données.</p>
+          <p class="admin-description">Vérifiez les coordonnées et la confirmation de l’adresse e-mail. La suspension bloque l’accès sans supprimer le compte ni ses données.</p>
           <p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p>
           <div class="admin-table-wrap">
             <table class="admin-table">
               <thead>
                 <tr>
                   <th scope="col">Compte</th>
-                  <th scope="col">Vérifications</th>
+                  <th scope="col">E-mail</th>
                   <th scope="col">Inscription</th>
                   <th scope="col">Dernière activité</th>
                   <th scope="col">État / action</th>

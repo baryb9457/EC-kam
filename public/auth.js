@@ -2,16 +2,12 @@ const authConfigUrl = "/.netlify/functions/supabase-config";
 const sessionUrl = "/.netlify/functions/supabase-session";
 const logoutUrl = "/.netlify/functions/supabase-logout";
 const adminUsersUrl = "/.netlify/functions/admin-users";
-const pendingPhoneKey = "revision-civique-pending-phone";
 
 const loginGate = document.querySelector("#loginGate");
 const siteShell = document.querySelector("#siteShell");
 const authForms = document.querySelector("#authForms");
 const signInForm = document.querySelector("#signInForm");
 const signUpForm = document.querySelector("#signUpForm");
-const phoneVerification = document.querySelector("#phoneVerification");
-const phoneForm = document.querySelector("#phoneForm");
-const phoneOtpForm = document.querySelector("#phoneOtpForm");
 const authStatus = document.querySelector("#authStatus");
 const adminPanel = document.querySelector("#adminPanel");
 const adminStatus = document.querySelector("#adminStatus");
@@ -19,7 +15,6 @@ const adminUsers = document.querySelector("#adminUsers");
 
 let supabaseClient;
 let currentSession = null;
-let pendingPhone = "";
 let adminPage = 1;
 let adminHasNext = false;
 let appLoaded = false;
@@ -44,23 +39,8 @@ function setSessionStatus(message) {
 
 function showAuthForms(mode = "signIn") {
   authForms.hidden = false;
-  phoneVerification.hidden = true;
   signInForm.hidden = mode !== "signIn";
   signUpForm.hidden = mode !== "signUp";
-}
-
-function showPhoneVerification(user) {
-  authForms.hidden = true;
-  phoneVerification.hidden = false;
-  pendingPhone = sessionStorage.getItem(pendingPhoneKey) ||
-    user.user_metadata?.phone || user.phone || "";
-  document.querySelector("#verifyPhoneNumber").value = pendingPhone;
-  const codeWasSent = Boolean(sessionStorage.getItem(pendingPhoneKey));
-  phoneForm.hidden = codeWasSent;
-  phoneOtpForm.hidden = !codeWasSent;
-  setAuthStatus(codeWasSent
-    ? "Saisissez le code envoyé par SMS pour confirmer votre numéro."
-    : "Un numéro de téléphone vérifié est nécessaire pour accéder au QCM.");
 }
 
 function loadScript(src) {
@@ -126,8 +106,6 @@ async function establishServerSession(session) {
 async function handleSession(session) {
   if (!session) {
     currentSession = null;
-    pendingPhone = "";
-    sessionStorage.removeItem(pendingPhoneKey);
     if (sessionCheckTimer) {
       clearInterval(sessionCheckTimer);
       sessionCheckTimer = null;
@@ -149,10 +127,6 @@ async function handleSession(session) {
   if (!user.email_confirmed_at) {
     showAuthForms("signIn");
     setAuthStatus("Confirmez votre adresse e-mail avec le lien reçu, puis connectez-vous.");
-    return;
-  }
-  if (!user.phone_confirmed_at) {
-    showPhoneVerification(user);
     return;
   }
 
@@ -222,7 +196,6 @@ async function signOut() {
     throw new Error("Netlify n’a pas pu fermer la session sécurisée.");
   }
 
-  sessionStorage.removeItem(pendingPhoneKey);
   const { error } = await supabaseClient.auth.signOut();
   if (error) {
     throw new Error(error.message);
@@ -261,9 +234,15 @@ async function submitSignUp(event) {
   event.preventDefault();
   const button = signUpForm.querySelector('button[type="submit"]');
   const form = new FormData(signUpForm);
+  const firstName = String(form.get("firstName")).trim();
+  const lastName = String(form.get("lastName")).trim();
   const email = String(form.get("email")).trim();
   const phone = String(form.get("phone")).trim();
   const password = String(form.get("password"));
+  if (!firstName || !lastName) {
+    setAuthStatus("Saisissez votre prénom et votre nom.", true);
+    return;
+  }
   if (!isValidPhone(phone)) {
     setAuthStatus("Saisissez un numéro au format international, par exemple +33612345678.", true);
     return;
@@ -276,7 +255,11 @@ async function submitSignUp(event) {
       email,
       password,
       options: {
-        data: { phone },
+        data: {
+          first_name: firstName,
+          last_name: lastName,
+          phone
+        },
         emailRedirectTo: window.location.origin
       }
     });
@@ -294,97 +277,6 @@ async function submitSignUp(event) {
     setAuthStatus("Compte créé. Confirmez votre adresse e-mail avec le lien reçu, puis connectez-vous.");
   } catch (error) {
     setAuthStatus("La création du compte a échoué. Vérifiez votre réseau et réessayez.", true);
-    console.error(error);
-  } finally {
-    button.disabled = false;
-  }
-}
-
-async function requestPhoneCode(event) {
-  event.preventDefault();
-  const phone = document.querySelector("#verifyPhoneNumber").value.trim();
-  const button = phoneForm.querySelector('button[type="submit"]');
-  if (!isValidPhone(phone)) {
-    setAuthStatus("Saisissez un numéro au format international, par exemple +33612345678.", true);
-    return;
-  }
-
-  button.disabled = true;
-  setAuthStatus("Envoi du code SMS…");
-  try {
-    const { error } = await supabaseClient.auth.updateUser({ phone });
-    if (error) {
-      setAuthStatus(error.message, true);
-      return;
-    }
-
-    pendingPhone = phone;
-    sessionStorage.setItem(pendingPhoneKey, phone);
-    phoneForm.hidden = true;
-    phoneOtpForm.hidden = false;
-    setAuthStatus("Code envoyé. Saisissez-le pour confirmer votre numéro.");
-    document.querySelector("#phoneOtpCode").focus();
-  } catch (error) {
-    setAuthStatus("L’envoi du code a échoué. Vérifiez votre réseau et réessayez.", true);
-    console.error(error);
-  } finally {
-    button.disabled = false;
-  }
-}
-
-async function verifyPhoneCode(event) {
-  event.preventDefault();
-  const token = document.querySelector("#phoneOtpCode").value.trim();
-  const button = phoneOtpForm.querySelector('button[type="submit"]');
-  if (!pendingPhone || !/^[0-9]{6}$/.test(token)) {
-    setAuthStatus("Saisissez le code SMS à six chiffres.", true);
-    return;
-  }
-
-  button.disabled = true;
-  setAuthStatus("Vérification du téléphone…");
-  try {
-    const { data, error } = await supabaseClient.auth.verifyOtp({
-      phone: pendingPhone,
-      token,
-      type: "phone_change"
-    });
-    if (error) {
-      setAuthStatus(error.message, true);
-      return;
-    }
-
-    sessionStorage.removeItem(pendingPhoneKey);
-    pendingPhone = "";
-    await handleSession(data.session);
-  } catch (error) {
-    setAuthStatus("La vérification du code a échoué. Vérifiez le code reçu et réessayez.", true);
-    console.error(error);
-  } finally {
-    button.disabled = false;
-  }
-}
-
-async function resendPhoneCode() {
-  if (!pendingPhone) {
-    setAuthStatus("Saisissez d’abord votre numéro de téléphone.", true);
-    return;
-  }
-
-  const button = document.querySelector("#resendPhoneOtp");
-  button.disabled = true;
-  try {
-    const { error } = await supabaseClient.auth.resend({
-      type: "phone_change",
-      phone: pendingPhone
-    });
-    if (error) {
-      setAuthStatus(error.message, true);
-      return;
-    }
-    setAuthStatus("Un nouveau code a été envoyé par SMS.");
-  } catch (error) {
-    setAuthStatus("Le renvoi du code a échoué. Réessayez dans quelques instants.", true);
     console.error(error);
   } finally {
     button.disabled = false;
@@ -492,7 +384,14 @@ function renderAdminUsers(users) {
   for (const user of users) {
     const row = document.createElement("tr");
     const account = document.createElement("td");
-    const email = document.createElement("strong");
+    const name = [user.firstName, user.lastName].filter(Boolean).join(" ");
+    if (name) {
+      const nameElement = document.createElement("strong");
+      nameElement.className = "admin-user-name";
+      nameElement.textContent = name;
+      account.append(nameElement);
+    }
+    const email = document.createElement("span");
     email.className = "admin-user-email";
     email.textContent = user.email || "E-mail absent";
     const phone = document.createElement("span");
@@ -505,7 +404,6 @@ function renderAdminUsers(users) {
     const badgeList = document.createElement("div");
     badgeList.className = "admin-badges";
     addVerificationBadge(badgeList, "E-mail", user.emailConfirmed);
-    addVerificationBadge(badgeList, "Téléphone", user.phoneConfirmed);
     verification.append(badgeList);
     row.append(verification);
 
@@ -592,20 +490,9 @@ async function changeUserStatus(user, action) {
 function bindEvents() {
   signInForm.addEventListener("submit", submitSignIn);
   signUpForm.addEventListener("submit", submitSignUp);
-  phoneForm.addEventListener("submit", requestPhoneCode);
-  phoneOtpForm.addEventListener("submit", verifyPhoneCode);
 
   document.querySelector("#showSignUp").addEventListener("click", () => showAuthForms("signUp"));
   document.querySelector("#showSignIn").addEventListener("click", () => showAuthForms("signIn"));
-  document.querySelector("#resendPhoneOtp").addEventListener("click", resendPhoneCode);
-  document.querySelector("#returnToLogin").addEventListener("click", async () => {
-    try {
-      await signOut();
-    } catch (error) {
-      setAuthStatus(error.message, true);
-      console.error(error);
-    }
-  });
   document.querySelector("#googleSignIn").addEventListener("click", async () => {
     setAuthStatus("Redirection vers Google…");
     try {

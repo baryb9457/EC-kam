@@ -2,7 +2,7 @@ import {
   getBearerToken,
   getSupabaseConfig,
   getSupabaseUser,
-  hasVerifiedContacts,
+  hasVerifiedEmail,
   isConfiguredAdmin,
   isSupabaseUserBanned,
   jsonResponse
@@ -24,7 +24,7 @@ async function getAdminUser(request, config) {
   if (!user) {
     return { response: jsonResponse({ error: "The Supabase session is invalid or expired." }, 401) };
   }
-  if (!hasVerifiedContacts(user) || isSupabaseUserBanned(user) || !isConfiguredAdmin(user, config.adminEmail)) {
+  if (!hasVerifiedEmail(user) || isSupabaseUserBanned(user) || !isConfiguredAdmin(user, config.adminEmail)) {
     return { response: jsonResponse({ error: "Admin access is not permitted." }, 403) };
   }
 
@@ -40,12 +40,14 @@ function adminHeaders(config) {
 }
 
 function userSummary(user) {
+  const metadata = user.user_metadata || {};
   return {
     id: user.id,
     email: user.email || "",
-    phone: user.phone || "",
+    firstName: typeof metadata.first_name === "string" ? metadata.first_name : "",
+    lastName: typeof metadata.last_name === "string" ? metadata.last_name : "",
+    phone: user.phone || (typeof metadata.phone === "string" ? metadata.phone : ""),
     emailConfirmed: Boolean(user.email_confirmed_at),
-    phoneConfirmed: Boolean(user.phone_confirmed_at),
     createdAt: user.created_at || null,
     lastSignInAt: user.last_sign_in_at || null,
     bannedUntil: user.banned_until || null
