@@ -69,9 +69,11 @@ a:focus-visible {
 }
 
 .topbar .brand-copy strong {
+  max-width: 190px;
   color: #23395f;
   font-family: Georgia, serif;
-  font-size: 15px;
+  font-size: 13px;
+  line-height: 1.2;
 }
 
 .topbar .brand-copy span {

@@ -10,7 +10,7 @@ const questions = [
   {
     id: "liberte-ddhc",
     category: "Valeurs",
-    question: "Selon l'article 4 de la Déclaration des droits de l'homme et du citoyen de 1789, que signifie la liberté ?",
+    question: "Que signifie la liberté au sens de l'article 4 de la Déclaration des droits de l'homme et du citoyen de 1789 ?",
     choices: ["Pouvoir faire tout ce qui ne nuit pas à autrui", "Pouvoir agir sans aucune règle", "Pouvoir imposer ses opinions aux autres", "Pouvoir choisir les lois que l'on respecte"],
     answer: 0,
     explanation: "La liberté consiste à faire tout ce qui ne nuit pas à autrui, dans le cadre défini par la loi."
@@ -34,10 +34,10 @@ const questions = [
   {
     id: "antisemitisme",
     category: "Valeurs",
-    question: "Comment le livret définit-il l'antisémitisme ?",
+    question: "Qu'est-ce que l'antisémitisme ?",
     choices: ["Une forme de racisme et de haine dirigée contre les Juifs", "Toute critique d'une décision politique", "Une différence de pratique religieuse", "Le refus de participer à une fête nationale"],
     answer: 0,
-    explanation: "Le livret décrit l'antisémitisme comme une forme spécifique de racisme, fondée sur des préjugés, des stéréotypes et des discriminations contre les Juifs."
+    explanation: "L'antisémitisme est une forme spécifique de racisme, fondée sur des préjugés, des stéréotypes et des discriminations contre les Juifs."
   },
   {
     id: "recrutement",
@@ -58,7 +58,7 @@ const questions = [
   {
     id: "solidarite",
     category: "Valeurs",
-    question: "Quel exemple illustre la solidarité intergénérationnelle mentionnée dans le livret ?",
+    question: "Quel exemple illustre la solidarité entre les générations ?",
     choices: ["Les cotisations des salariés contribuent au versement des retraites", "Les citoyens votent lors d'une élection", "Les mairies affichent le drapeau français", "Les élèves étudient la Marseillaise"],
     answer: 0,
     explanation: "Le système de retraite est un exemple de solidarité entre générations : les cotisations participent au financement des pensions."
@@ -69,15 +69,15 @@ const questions = [
     question: "Comment les obligations fiscales participent-elles à la solidarité collective ?",
     choices: ["Elles contribuent au financement des services publics dont tous bénéficient", "Elles financent uniquement les associations privées", "Elles remplacent les lois communes", "Elles servent à choisir les représentants"],
     answer: 0,
-    explanation: "Le livret présente le paiement des impôts comme un acte solidaire qui finance les services publics au bénéfice de tous."
+    explanation: "Le paiement des impôts finance les services publics dont tous bénéficient."
   },
   {
     id: "defense-nation",
     category: "Valeurs",
-    question: "Selon le livret, que suppose aussi le principe de solidarité envers la Nation ?",
+    question: "Que suppose aussi le principe de solidarité envers la Nation ?",
     choices: ["Participer à la défense de la Nation en cas de nécessité", "Adhérer à une organisation religieuse", "Être élu à une fonction publique", "Effectuer son service dans une mairie"],
     answer: 0,
-    explanation: "Le livret indique que chaque citoyen français doit participer à la défense de la Nation en cas de nécessité."
+    explanation: "Chaque citoyen français doit participer à la défense de la Nation en cas de nécessité."
   },
   {
     id: "fete-nationale",
@@ -210,10 +210,10 @@ const questions = [
   {
     id: "financement-religieux",
     category: "Laïcité",
-    question: "Quelle affirmation sur le financement public des lieux de culte correspond au livret ?",
+    question: "Quelles règles s'appliquent au financement public des lieux de culte ?",
     choices: ["L'État ne finance en principe ni la construction d'un édifice religieux ni un personnel religieux ; il existe des exceptions historiques et patrimoniales", "L'État finance la construction de tous les lieux de culte", "L'État paie systématiquement les personnels religieux", "Aucune exception n'est possible, même pour restaurer un monument classé"],
     answer: 0,
-    explanation: "Le livret cite des accords historiques particuliers en Alsace-Moselle et la possibilité de financer la restauration d'un monument religieux classé au patrimoine."
+    explanation: "Des accords historiques particuliers s'appliquent en Alsace-Moselle ; la restauration d'un monument religieux classé au patrimoine peut également être financée."
   },
   {
     id: "proselitisme",
@@ -229,7 +229,7 @@ const questions = [
     question: "Peut-on distribuer des tracts sur une religion dans la rue ?",
     choices: ["Oui, tant que cela ne trouble pas l'ordre public", "Non, toute discussion religieuse est interdite dans la rue", "Seulement avec l'accord d'un service public", "Oui, même si cela perturbe l'ordre public"],
     answer: 0,
-    explanation: "Le livret précise que des tracts religieux peuvent être distribués dans la rue tant que l'ordre public n'est pas troublé."
+    explanation: "Des tracts religieux peuvent être distribués dans la rue tant que l'ordre public n'est pas troublé."
   },
   {
     id: "blasphème",
@@ -269,7 +269,7 @@ const questions = [
     question: "Un usager peut-il exiger qu'un service public modifie son fonctionnement au nom de sa religion ?",
     choices: ["Non, il doit respecter les règles communes du service", "Oui, le service doit toujours s'adapter à chaque croyance", "Oui, si l'usager porte un signe religieux", "Seulement dans une mairie"],
     answer: 0,
-    explanation: "Le livret indique qu'il n'est pas possible d'exiger une adaptation du service public au nom d'une religion."
+    explanation: "Un usager ne peut pas exiger que le fonctionnement d'un service public soit adapté à sa religion."
   },
   {
     id: "neutralite-locaux",
@@ -325,15 +325,15 @@ const questions = [
     question: "Un élève peut-il refuser un enseignement du programme scolaire en invoquant sa religion ?",
     choices: ["Non, il doit respecter les règles communes et le programme", "Oui, pour toute matière qui ne correspond pas à ses convictions", "Oui, si ses parents le demandent", "Seulement dans une école privée"],
     answer: 0,
-    explanation: "Le livret précise qu'on ne peut pas refuser, en raison de sa religion, une règle de fonctionnement ou un enseignement du programme scolaire."
+    explanation: "Un élève ne peut pas refuser une règle de fonctionnement ou un enseignement du programme scolaire en raison de sa religion."
   },
   {
     id: "democratie-souverainete",
     category: "Démocratie",
-    question: "À qui appartient la souveraineté nationale selon l'article 3 de la Constitution ?",
+    question: "À qui appartient la souveraineté nationale et comment s'exerce-t-elle ?",
     choices: ["Au peuple, qui l'exerce par ses représentants et par référendum", "Au Président de la République seul", "Aux tribunaux", "Aux collectivités locales uniquement"],
     answer: 0,
-    explanation: "L'article 3 indique que la souveraineté nationale appartient au peuple, qui l'exerce par ses représentants ou par la voie du référendum."
+    explanation: "La souveraineté nationale appartient au peuple, qui l'exerce par ses représentants et par référendum."
   },
   {
     id: "suffrage",
@@ -357,7 +357,7 @@ const questions = [
     question: "Sous réserve des conditions fixées par la loi, qui peut se présenter à une élection ?",
     choices: ["Un citoyen d'au moins 18 ans disposant de ses droits civils et politiques", "Toute personne dès 16 ans, sans autre condition", "Uniquement les personnes déjà élues", "Uniquement les personnes qui travaillent dans un service public"],
     answer: 0,
-    explanation: "Le livret indique que les citoyens majeurs disposant de leurs droits civils et politiques peuvent voter et se présenter aux élections, dans les conditions prévues par la loi."
+    explanation: "Les citoyens majeurs disposant de leurs droits civils et politiques peuvent voter et se présenter aux élections, dans les conditions prévues par la loi."
   },
   {
     id: "republique-sociale",
@@ -370,18 +370,18 @@ const questions = [
   {
     id: "solidarite-sociale",
     category: "République sociale",
-    question: "Lequel de ces exemples illustre l'action sociale de l'État décrite dans le livret ?",
+    question: "Lequel de ces exemples illustre l'action sociale de l'État ?",
     choices: ["L'école gratuite et la Sécurité sociale", "L'obligation d'adhérer à une association", "L'interdiction des élections locales", "La suppression des services publics"],
     answer: 0,
-    explanation: "Le livret cite notamment l'école gratuite, le logement social, les aides à l'emploi et la Sécurité sociale."
+    explanation: "L'école gratuite, le logement social, les aides à l'emploi et la Sécurité sociale sont des exemples de l'action sociale de l'État."
   },
   {
     id: "domaines-social",
     category: "République sociale",
-    question: "Dans quels domaines le livret donne-t-il des exemples d'action sociale de l'État ?",
+    question: "Dans quels domaines l'État mène-t-il des actions sociales ?",
     choices: ["L'éducation, le logement, l'emploi et la santé", "Le sport professionnel uniquement", "La religion et les croyances personnelles", "La défense et les relations diplomatiques uniquement"],
     answer: 0,
-    explanation: "Le livret cite l'école gratuite, le logement social, les aides à l'emploi et la Sécurité sociale comme exemples."
+    explanation: "L'État mène des actions sociales dans les domaines de l'éducation, du logement, de l'emploi et de la santé."
   }
 ];
 
@@ -414,7 +414,7 @@ const categoryProgress = document.querySelector("#categoryProgress");
 const sessionAnswers = new Map();
 let progress = loadProgress();
 let activeQuestions = [...questions];
-let activeCategory = "Tout le livret";
+let activeCategory = "Toutes les questions";
 let questionIndex = 0;
 let sessionComplete = false;
 
@@ -558,7 +558,7 @@ function renderStats() {
 
 function populateCategories() {
   categorySelect.innerHTML = [
-    `<option value="Tout le livret">Tout le livret · ${questions.length} questions</option>`,
+    `<option value="Toutes les questions">Toutes les questions · ${questions.length} questions</option>`,
     ...categories.map((category) => {
       const count = questions.filter((question) => question.category === category).length;
       return `<option value="${category}">${category} · ${count} questions</option>`;
@@ -573,7 +573,7 @@ function startCategory(category) {
     customOption.remove();
   }
   activeCategory = category;
-  activeQuestions = category === "Tout le livret"
+  activeQuestions = category === "Toutes les questions"
     ? [...questions]
     : questions.filter((question) => question.category === category);
   questionIndex = 0;
@@ -736,7 +736,7 @@ document.querySelector("#dashboardNav").addEventListener("click", () => {
   document.querySelector("#dashboardStatus").textContent = "";
   showView("dashboard");
 });
-document.querySelector("#revisionNav").addEventListener("click", () => startCategory("Tout le livret"));
+document.querySelector("#revisionNav").addEventListener("click", () => startCategory("Toutes les questions"));
 document.querySelector("#examNav").addEventListener("click", () => document.querySelector("#startExam").click());
 document.querySelector("#errorsNav").addEventListener("click", () => document.querySelector("#reviewErrors").click());
 document.querySelector("#startExam").addEventListener("click", () => {
