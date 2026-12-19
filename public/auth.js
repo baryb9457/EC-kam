@@ -58,7 +58,7 @@ function showAuthForms(mode = "signIn") {
     ? "Saisissez l’adresse e-mail associée à votre compte pour recevoir un lien de réinitialisation."
     : mode === "passwordUpdate"
       ? "Choisissez un nouveau mot de passe pour votre compte."
-      : "Créez un compte ou connectez-vous. Seule la confirmation de votre adresse e-mail est nécessaire pour accéder au QCM.";
+      : "Créez un compte ou connectez-vous. La confirmation de votre adresse e-mail est nécessaire pour accéder au QCM.";
   authFootnote.hidden = mode === "passwordRecovery" || mode === "passwordUpdate";
 }
 
