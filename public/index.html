@@ -29,7 +29,23 @@
             <label class="auth-field" for="signInPassword">Mot de passe</label>
             <input id="signInPassword" name="password" type="password" autocomplete="current-password" required>
             <button class="button button-primary auth-submit" type="submit">Se connecter</button>
+            <p class="auth-switch"><button class="inline-button" id="showPasswordRecovery" type="button">Mot de passe oublié ?</button></p>
             <p class="auth-switch">Pas encore de compte ? <button class="inline-button" id="showSignUp" type="button">Créer un compte</button></p>
+          </form>
+
+          <form id="passwordRecoveryForm" class="auth-form" hidden>
+            <label class="auth-field" for="recoveryEmail">Adresse e-mail</label>
+            <input id="recoveryEmail" name="email" type="email" autocomplete="email" required>
+            <button class="button button-primary auth-submit" type="submit">Envoyer le lien de réinitialisation</button>
+            <p class="auth-switch"><button class="inline-button" id="backToSignInFromRecovery" type="button">Retour à la connexion</button></p>
+          </form>
+
+          <form id="passwordUpdateForm" class="auth-form" hidden>
+            <label class="auth-field" for="newPassword">Nouveau mot de passe</label>
+            <input id="newPassword" name="password" type="password" autocomplete="new-password" minlength="8" required>
+            <label class="auth-field" for="confirmNewPassword">Confirmer le nouveau mot de passe</label>
+            <input id="confirmNewPassword" name="passwordConfirmation" type="password" autocomplete="new-password" minlength="8" required>
+            <button class="button button-primary auth-submit" type="submit">Enregistrer le nouveau mot de passe</button>
           </form>
 
           <form id="signUpForm" class="auth-form" hidden>
@@ -52,7 +68,7 @@
         </div>
 
         <p id="authStatus" class="auth-status" role="status" aria-live="polite">Chargement de la configuration du compte…</p>
-        <p class="auth-footnote">Un lien de confirmation sera envoyé à votre adresse e-mail. Votre numéro de téléphone est demandé à l’inscription, mais ne sera pas vérifié.</p>
+        <p id="authFootnote" class="auth-footnote">Un lien de confirmation sera envoyé à votre adresse e-mail. Votre numéro de téléphone est demandé à l’inscription, mais ne sera pas vérifié.</p>
       </section>
     </main>
 

@@ -7,7 +7,12 @@ const loginGate = document.querySelector("#loginGate");
 const siteShell = document.querySelector("#siteShell");
 const authForms = document.querySelector("#authForms");
 const signInForm = document.querySelector("#signInForm");
+const passwordRecoveryForm = document.querySelector("#passwordRecoveryForm");
+const passwordUpdateForm = document.querySelector("#passwordUpdateForm");
 const signUpForm = document.querySelector("#signUpForm");
+const authTitle = document.querySelector("#loginTitle");
+const authCopy = document.querySelector(".auth-copy");
+const authFootnote = document.querySelector("#authFootnote");
 const authStatus = document.querySelector("#authStatus");
 const adminPanel = document.querySelector("#adminPanel");
 const adminStatus = document.querySelector("#adminStatus");
@@ -20,6 +25,7 @@ let adminHasNext = false;
 let appLoaded = false;
 let appLoading;
 let sessionCheckTimer;
+let isPasswordRecovery = false;
 
 function setAuthStatus(message, isError = false) {
   authStatus.textContent = message;
@@ -40,7 +46,35 @@ function setSessionStatus(message) {
 function showAuthForms(mode = "signIn") {
   authForms.hidden = false;
   signInForm.hidden = mode !== "signIn";
+  passwordRecoveryForm.hidden = mode !== "passwordRecovery";
+  passwordUpdateForm.hidden = mode !== "passwordUpdate";
   signUpForm.hidden = mode !== "signUp";
+  authTitle.textContent = mode === "passwordRecovery"
+    ? "Récupérez votre compte"
+    : mode === "passwordUpdate"
+      ? "Choisissez un nouveau mot de passe"
+      : "Connectez-vous pour réviser";
+  authCopy.textContent = mode === "passwordRecovery"
+    ? "Saisissez l’adresse e-mail associée à votre compte pour recevoir un lien de réinitialisation."
+    : mode === "passwordUpdate"
+      ? "Choisissez un nouveau mot de passe pour votre compte."
+      : "Créez un compte ou connectez-vous. Seule la confirmation de votre adresse e-mail est nécessaire pour accéder au QCM.";
+  authFootnote.hidden = mode === "passwordRecovery" || mode === "passwordUpdate";
+}
+
+function showPasswordUpdateForm(session) {
+  currentSession = session;
+  if (!session) {
+    isPasswordRecovery = false;
+    showAuthForms("signIn");
+    setAuthStatus("Le lien de réinitialisation est invalide ou expiré. Demandez-en un nouveau.", true);
+    return;
+  }
+
+  loginGate.hidden = false;
+  siteShell.hidden = true;
+  showAuthForms("passwordUpdate");
+  setAuthStatus("Choisissez un nouveau mot de passe d’au moins 8 caractères.");
 }
 
 function loadScript(src) {
@@ -230,6 +264,65 @@ async function submitSignIn(event) {
   }
 }
 
+async function submitPasswordRecovery(event) {
+  event.preventDefault();
+  const button = passwordRecoveryForm.querySelector('button[type="submit"]');
+  const email = String(new FormData(passwordRecoveryForm).get("email")).trim();
+  button.disabled = true;
+  setAuthStatus("Envoi du lien de réinitialisation…");
+
+  try {
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin
+    });
+    if (error) {
+      setAuthStatus(error.message, true);
+      return;
+    }
+
+    setAuthStatus("Si un compte existe pour cette adresse, un lien de réinitialisation va être envoyé.");
+  } catch (error) {
+    setAuthStatus("L’envoi du lien a échoué. Vérifiez votre réseau et réessayez.", true);
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function submitPasswordUpdate(event) {
+  event.preventDefault();
+  const button = passwordUpdateForm.querySelector('button[type="submit"]');
+  const form = new FormData(passwordUpdateForm);
+  const password = String(form.get("password"));
+  const confirmation = String(form.get("passwordConfirmation"));
+  if (password !== confirmation) {
+    setAuthStatus("Les deux mots de passe ne correspondent pas.", true);
+    return;
+  }
+
+  button.disabled = true;
+  setAuthStatus("Mise à jour du mot de passe…");
+  try {
+    const { error } = await supabaseClient.auth.updateUser({ password });
+    if (error) {
+      setAuthStatus(error.message, true);
+      return;
+    }
+
+    isPasswordRecovery = false;
+    passwordUpdateForm.reset();
+    if (currentSession) {
+      await handleSession(currentSession);
+      setSessionStatus("Votre mot de passe a été modifié.");
+    }
+  } catch (error) {
+    setAuthStatus("La mise à jour du mot de passe a échoué. Réessayez.", true);
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function submitSignUp(event) {
   event.preventDefault();
   const button = signUpForm.querySelector('button[type="submit"]');
@@ -337,7 +430,12 @@ async function loadSupabaseConfiguration() {
   document.querySelector("#authDivider").hidden = !googleEnabled;
   document.querySelector("#googleSignIn").hidden = !googleEnabled;
 
-  supabaseClient.auth.onAuthStateChange((_event, session) => {
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      isPasswordRecovery = true;
+      queueMicrotask(() => showPasswordUpdateForm(session));
+      return;
+    }
     queueMicrotask(() => { void handleSession(session); });
   });
 
@@ -347,7 +445,11 @@ async function loadSupabaseConfiguration() {
     return;
   }
   if (data.session) {
-    await handleSession(data.session);
+    if (isPasswordRecovery) {
+      showPasswordUpdateForm(data.session);
+    } else {
+      await handleSession(data.session);
+    }
   } else {
     showAuthForms("signIn");
     setAuthStatus("Connectez-vous ou créez un compte pour commencer.");
@@ -489,10 +591,18 @@ async function changeUserStatus(user, action) {
 
 function bindEvents() {
   signInForm.addEventListener("submit", submitSignIn);
+  passwordRecoveryForm.addEventListener("submit", submitPasswordRecovery);
+  passwordUpdateForm.addEventListener("submit", submitPasswordUpdate);
   signUpForm.addEventListener("submit", submitSignUp);
 
   document.querySelector("#showSignUp").addEventListener("click", () => showAuthForms("signUp"));
   document.querySelector("#showSignIn").addEventListener("click", () => showAuthForms("signIn"));
+  document.querySelector("#showPasswordRecovery").addEventListener("click", () => {
+    document.querySelector("#recoveryEmail").value = document.querySelector("#signInEmail").value.trim();
+    showAuthForms("passwordRecovery");
+    setAuthStatus("Saisissez l’adresse e-mail de votre compte.");
+  });
+  document.querySelector("#backToSignInFromRecovery").addEventListener("click", () => showAuthForms("signIn"));
   document.querySelector("#googleSignIn").addEventListener("click", async () => {
     setAuthStatus("Redirection vers Google…");
     try {
