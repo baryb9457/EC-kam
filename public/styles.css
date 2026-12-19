@@ -382,6 +382,14 @@ a:focus-visible {
   letter-spacing: 0.1em;
 }
 
+.auth-signature a {
+  text-decoration: none;
+}
+
+.auth-signature a:hover {
+  text-decoration: underline;
+}
+
 .page-shell {
   width: min(1090px, calc(100% - 48px));
   margin: 0 auto;
