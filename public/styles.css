@@ -355,6 +355,31 @@ a:focus-visible {
   line-height: 1.55;
 }
 
+.auth-signature {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.auth-signature img {
+  display: block;
+  width: 130px;
+  height: auto;
+  border-radius: 6px;
+}
+
+.auth-signature p {
+  margin: 0;
+  color: #717c91;
+  font-size: 11px;
+}
+
+.auth-signature strong {
+  color: #8a5a10;
+  letter-spacing: 0.1em;
+}
+
 .page-shell {
   width: min(1090px, calc(100% - 48px));
   margin: 0 auto;
