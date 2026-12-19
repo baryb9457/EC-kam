@@ -658,6 +658,17 @@ a:focus-visible {
   letter-spacing: -0.03em;
 }
 
+.admin-total-count {
+  margin: 9px 0 0;
+  color: #737d90;
+  font-size: 12px;
+}
+
+.admin-total-count strong {
+  color: #23395f;
+  font-size: 16px;
+}
+
 .admin-description {
   margin: 12px 0;
   color: #737d90;

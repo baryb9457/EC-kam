@@ -9,6 +9,7 @@ import {
 } from "../lib/supabase.mjs";
 
 const pageSize = 50;
+const countPageSize = 1000;
 
 async function getAdminUser(request, config) {
   if (!config.serviceRoleKey || !config.adminEmail) {
@@ -37,6 +38,36 @@ function adminHeaders(config) {
     Authorization: `Bearer ${config.serviceRoleKey}`,
     "Content-Type": "application/json"
   };
+}
+
+async function countUsers(config) {
+  let totalUsers = 0;
+  for (let page = 1; page <= 10000; page += 1) {
+    const usersUrl = new URL(`${config.url}/auth/v1/admin/users`);
+    usersUrl.searchParams.set("page", String(page));
+    usersUrl.searchParams.set("per_page", String(countPageSize));
+    const response = await fetch(usersUrl, { headers: adminHeaders(config) });
+    if (!response.ok) {
+      return { error: "Supabase could not count users." };
+    }
+
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      return { error: "Supabase returned an invalid user count response." };
+    }
+    if (!Array.isArray(result.users)) {
+      return { error: "Supabase returned an invalid user count response." };
+    }
+
+    totalUsers += result.users.length;
+    if (result.users.length < countPageSize) {
+      return { totalUsers };
+    }
+  }
+
+  return { error: "Supabase returned too many user pages to count." };
 }
 
 function userSummary(user) {
@@ -88,8 +119,14 @@ export default async function handler(request) {
       return jsonResponse({ error: "Supabase returned an invalid user list." }, 502);
     }
 
+    const countResult = await countUsers(config);
+    if (countResult.error) {
+      return jsonResponse({ error: countResult.error }, 502);
+    }
+
     return jsonResponse({
       users: result.users.map(userSummary),
+      totalUsers: countResult.totalUsers,
       page: requestedPage,
       hasNext: result.users.length === pageSize
     });

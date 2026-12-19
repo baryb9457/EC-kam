@@ -16,6 +16,7 @@ const authFootnote = document.querySelector("#authFootnote");
 const authStatus = document.querySelector("#authStatus");
 const adminPanel = document.querySelector("#adminPanel");
 const adminStatus = document.querySelector("#adminStatus");
+const adminTotalCount = document.querySelector("#adminTotalCount");
 const adminUsers = document.querySelector("#adminUsers");
 
 let supabaseClient;
@@ -548,7 +549,11 @@ async function loadAdminUsers(page = 1) {
       throw new Error(await readResponseError(response, "Impossible de charger les utilisateurs."));
     }
     const result = await response.json();
+    if (!Array.isArray(result.users) || !Number.isSafeInteger(result.totalUsers) || result.totalUsers < 0) {
+      throw new Error("La liste ou le nombre total de comptes renvoyé est invalide.");
+    }
     renderAdminUsers(result.users);
+    adminTotalCount.textContent = result.totalUsers.toLocaleString("fr-FR");
     adminPage = result.page;
     adminHasNext = result.hasNext;
     document.querySelector("#adminPageLabel").textContent = `Page ${adminPage}`;
