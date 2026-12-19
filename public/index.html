@@ -4,8 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f9fc">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="description" content="Préparez-vous à l'examen civique avec des questions sur les principes et les valeurs de la République.">
     <title>Se préparer pour l’examen civique — QCM</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/app-icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icons/app-icon-180.png">
     <link rel="stylesheet" href="styles.css">
     <script src="auth.js" defer></script>
   </head>
@@ -69,6 +74,8 @@
 
         <p id="authStatus" class="auth-status" role="status" aria-live="polite">Chargement de la configuration du compte…</p>
         <p id="authFootnote" class="auth-footnote">Un lien de confirmation sera envoyé à votre adresse e-mail.</p>
+        <button class="button button-secondary auth-install-app-button install-app-button" id="installApp" type="button" hidden>Installer l’application</button>
+        <p id="installStatus" class="auth-footnote install-status" role="status" aria-live="polite"></p>
         <footer class="auth-signature">
           <img src="k_a_m.png" alt="Logo KAM">
           <p>Créé par <a href="https://aliou.netlify.app/" target="_blank" rel="noopener noreferrer" aria-label="Visiter le site web de KAM"><strong>KAM</strong></a></p>
@@ -93,6 +100,8 @@
           <button class="nav-button" id="adminAccess" type="button" hidden><span aria-hidden="true">⛨</span> Admin</button>
         </nav>
         <div class="header-actions">
+          <button class="text-button install-app-button" id="installAppInApp" type="button" hidden>Installer</button>
+          <span id="installStatusInApp" class="session-status install-status" role="status" aria-live="polite"></span>
           <span class="account-label" id="accountLabel"></span>
           <span class="session-status" id="sessionStatus" role="status" aria-live="polite" hidden></span>
           <button class="text-button" id="resetProgress" type="button">Réinitialiser ma progression</button>
@@ -192,6 +201,22 @@
           </div>
 
           <p class="dashboard-status" id="dashboardStatus" role="status" aria-live="polite"></p>
+
+          <section class="reminder-card" aria-labelledby="reminderTitle">
+            <div class="reminder-copy">
+              <p class="eyebrow">Régularité</p>
+              <h2 id="reminderTitle">Rappel quotidien</h2>
+              <p>Choisissez une heure pour recevoir une notification et penser à réviser, même si l’application est fermée.</p>
+            </div>
+            <div class="reminder-controls">
+              <label for="reminderTime">Heure locale</label>
+              <input id="reminderTime" type="time" step="900" value="18:00">
+              <button class="button button-primary" id="saveReminder" type="button">Activer les rappels</button>
+              <button class="button button-secondary" id="disableReminder" type="button" hidden>Désactiver</button>
+            </div>
+            <p id="reminderStatus" class="reminder-status" role="status" aria-live="polite"></p>
+            <p class="reminder-note">Le son et les vibrations dépendent des réglages de notification de votre appareil. Une connexion Internet et l’autorisation des notifications sont nécessaires.</p>
+          </section>
 
           <section class="category-progress-section" aria-labelledby="categoryProgressTitle">
             <h2 id="categoryProgressTitle">Progression par partie</h2>

@@ -348,6 +348,15 @@ a:focus-visible {
   color: #b8433d;
 }
 
+.auth-install-app-button {
+  width: 100%;
+  margin-top: 15px;
+}
+
+.install-status:empty {
+  display: none;
+}
+
 .auth-footnote {
   margin: 22px 0 0;
   padding-top: 14px;
@@ -549,6 +558,85 @@ a:focus-visible {
 
 .dashboard-status:empty {
   display: none;
+}
+
+.reminder-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 13px 22px;
+  margin-top: 22px;
+  padding: 21px 24px;
+  border: 1px solid #dfe6f1;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.reminder-copy h2 {
+  margin: 0 0 5px;
+  color: #223b65;
+  font-family: Georgia, serif;
+  font-size: 19px;
+}
+
+.reminder-copy .eyebrow {
+  margin: 0 0 6px;
+}
+
+.reminder-copy > p:last-child,
+.reminder-note {
+  margin: 0;
+  color: #77849b;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.reminder-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.reminder-controls label {
+  color: #64728b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reminder-controls input {
+  min-height: 38px;
+  padding: 0 9px;
+  border: 1px solid #dfe6f1;
+  border-radius: 7px;
+  color: #263d66;
+  font: inherit;
+}
+
+.reminder-controls .button {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+
+.reminder-status {
+  grid-column: 1 / -1;
+  min-height: 0;
+  margin: 0;
+  color: #697994;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reminder-status:empty {
+  display: none;
+}
+
+.reminder-status.is-error {
+  color: #b8433d;
+}
+
+.reminder-note {
+  grid-column: 1 / -1;
+  font-size: 10px;
 }
 
 .category-progress-section {
@@ -1650,6 +1738,15 @@ h1 {
 
   .quick-actions {
     grid-template-columns: 1fr;
+  }
+
+  .reminder-card {
+    grid-template-columns: 1fr;
+    padding: 17px;
+  }
+
+  .reminder-controls {
+    flex-wrap: wrap;
   }
 
   .action-card,

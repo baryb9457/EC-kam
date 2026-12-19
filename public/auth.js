@@ -2,6 +2,7 @@ const authConfigUrl = "/.netlify/functions/supabase-config";
 const sessionUrl = "/.netlify/functions/supabase-session";
 const logoutUrl = "/.netlify/functions/supabase-logout";
 const adminUsersUrl = "/.netlify/functions/admin-users";
+const reminderSubscriptionsUrl = "/.netlify/functions/reminder-subscriptions";
 
 const loginGate = document.querySelector("#loginGate");
 const siteShell = document.querySelector("#siteShell");
@@ -18,9 +19,18 @@ const adminPanel = document.querySelector("#adminPanel");
 const adminStatus = document.querySelector("#adminStatus");
 const adminTotalCount = document.querySelector("#adminTotalCount");
 const adminUsers = document.querySelector("#adminUsers");
+const reminderStatus = document.querySelector("#reminderStatus");
+const reminderTime = document.querySelector("#reminderTime");
+const saveReminderButton = document.querySelector("#saveReminder");
+const disableReminderButton = document.querySelector("#disableReminder");
+const installButtons = document.querySelectorAll(".install-app-button");
+const installStatusElements = document.querySelectorAll(".install-status");
 
 let supabaseClient;
 let currentSession = null;
+let vapidPublicKey = "";
+let deferredInstallPrompt = null;
+let serviceWorkerRegistrationPromise = Promise.resolve(null);
 let adminPage = 1;
 let adminHasNext = false;
 let appLoaded = false;
@@ -42,6 +52,246 @@ function setSessionStatus(message) {
   const status = document.querySelector("#sessionStatus");
   status.textContent = message;
   status.hidden = !message;
+}
+
+function setReminderStatus(message, isError = false) {
+  reminderStatus.textContent = message;
+  reminderStatus.classList.toggle("is-error", isError);
+}
+
+function isInstalledApp() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function isAppleMobileDevice() {
+  return /iphone|ipad|ipod/i.test(window.navigator.userAgent) ||
+    (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
+}
+
+function setupInstallPrompt() {
+  const setInstallVisibility = (hidden) => {
+    installButtons.forEach((button) => { button.hidden = hidden; });
+  };
+  const setInstallStatus = (message) => {
+    installStatusElements.forEach((element) => { element.textContent = message; });
+  };
+
+  if (isInstalledApp()) {
+    setInstallVisibility(true);
+    return;
+  }
+
+  setInstallVisibility(false);
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    setInstallVisibility(false);
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    setInstallVisibility(true);
+    setInstallStatus("L’application est installée.");
+  });
+
+  installButtons.forEach((button) => button.addEventListener("click", async () => {
+    if (deferredInstallPrompt) {
+      const prompt = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      await prompt.prompt();
+      const result = await prompt.userChoice;
+      setInstallStatus(result.outcome === "accepted"
+        ? "Installation confirmée."
+        : "Vous pourrez installer l’application plus tard depuis le menu du navigateur.");
+      return;
+    }
+
+    setInstallStatus(isAppleMobileDevice()
+      ? "Dans Safari, touchez Partager, puis « Sur l’écran d’accueil »."
+      : "Ouvrez le menu du navigateur et choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+  }));
+}
+
+function decodeVapidPublicKey(value) {
+  const padding = "=".repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const binary = window.atob(base64);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function parseReminderTime() {
+  const match = /^([0-2]\d):([0-5]\d)$/.exec(reminderTime.value);
+  if (!match) {
+    throw new Error("Choisissez une heure valide pour le rappel.");
+  }
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const reminderMinute = hour * 60 + minute;
+  if (hour > 23 || reminderMinute % 15 !== 0) {
+    throw new Error("Choisissez une heure par tranche de 15 minutes.");
+  }
+  return reminderMinute;
+}
+
+function formatReminderTime(minutes) {
+  const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const minute = String(minutes % 60).padStart(2, "0");
+  return `${hour}:${minute}`;
+}
+
+function setReminderButtons(enabled) {
+  saveReminderButton.disabled = false;
+  saveReminderButton.textContent = enabled ? "Enregistrer l’heure" : "Activer les rappels";
+  disableReminderButton.hidden = !enabled;
+}
+
+async function loadReminderSettings(session) {
+  reminderStatus.textContent = "Vérification des rappels…";
+  saveReminderButton.disabled = true;
+  disableReminderButton.hidden = true;
+
+  if (!vapidPublicKey) {
+    setReminderStatus("Les notifications ne sont pas encore configurées sur le serveur.");
+    return;
+  }
+  if (!window.isSecureContext || !("Notification" in window) || !("PushManager" in window)) {
+    setReminderStatus("Les notifications push ne sont pas prises en charge par ce navigateur.");
+    return;
+  }
+  if (isAppleMobileDevice() && !isInstalledApp()) {
+    setReminderStatus("Sur iPhone/iPad, ajoutez d’abord l’application à l’écran d’accueil depuis Safari.");
+    return;
+  }
+
+  try {
+    const registration = await serviceWorkerRegistrationPromise;
+    if (!registration) {
+      setReminderStatus("Le service de notifications n’a pas pu démarrer sur cet appareil.");
+      return;
+    }
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      setReminderButtons(false);
+      setReminderStatus("Aucun rappel n’est activé sur cet appareil.");
+      return;
+    }
+
+    const url = new URL(reminderSubscriptionsUrl, window.location.origin);
+    url.searchParams.set("endpoint", subscription.endpoint);
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${session.access_token}` }
+    });
+    if (!response.ok) {
+      throw new Error(await readResponseError(response, "Impossible de charger les réglages de rappel."));
+    }
+
+    const result = await response.json();
+    if (result.enabled !== true || !Number.isInteger(result.reminderMinute)) {
+      setReminderButtons(false);
+      setReminderStatus("Aucun rappel n’est activé sur cet appareil.");
+      return;
+    }
+
+    reminderTime.value = formatReminderTime(result.reminderMinute);
+    setReminderButtons(true);
+    const timezone = result.timezone ? ` (${result.timezone})` : "";
+    setReminderStatus(`Rappel activé chaque jour à ${reminderTime.value}${timezone}.`);
+  } catch (error) {
+    setReminderButtons(false);
+    setReminderStatus(error.message, true);
+    console.error(error);
+  }
+}
+
+async function saveReminderSettings() {
+  if (!currentSession) {
+    setReminderStatus("Reconnectez-vous pour activer les rappels.", true);
+    return;
+  }
+
+  saveReminderButton.disabled = true;
+  setReminderStatus("Activation du rappel quotidien…");
+  try {
+    const reminderMinute = parseReminderTime();
+    if (Notification.permission !== "granted") {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        throw new Error("Autorisez les notifications dans votre navigateur pour recevoir les rappels.");
+      }
+    }
+
+    const registration = await serviceWorkerRegistrationPromise;
+    if (!registration) {
+      throw new Error("Le service de notifications n’est pas disponible sur cet appareil.");
+    }
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeVapidPublicKey(vapidPublicKey)
+      });
+    }
+
+    const response = await fetch(reminderSubscriptionsUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${currentSession.access_token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        subscription: subscription.toJSON(),
+        reminderMinute,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+      })
+    });
+    if (!response.ok) {
+      throw new Error(await readResponseError(response, "Impossible d’enregistrer le rappel."));
+    }
+
+    setReminderButtons(true);
+    setReminderStatus(`Rappel activé chaque jour à ${reminderTime.value} (heure locale).`);
+  } catch (error) {
+    setReminderButtons(false);
+    setReminderStatus(error.message || "L’activation du rappel a échoué.", true);
+    console.error(error);
+  }
+}
+
+async function disableReminderSettings() {
+  if (!currentSession) {
+    setReminderStatus("Reconnectez-vous pour modifier les rappels.", true);
+    return;
+  }
+
+  disableReminderButton.disabled = true;
+  setReminderStatus("Désactivation du rappel…");
+  try {
+    const registration = await serviceWorkerRegistrationPromise;
+    const subscription = registration ? await registration.pushManager.getSubscription() : null;
+    if (subscription) {
+      const response = await fetch(reminderSubscriptionsUrl, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${currentSession.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ endpoint: subscription.endpoint })
+      });
+      if (!response.ok) {
+        throw new Error(await readResponseError(response, "Impossible de désactiver le rappel."));
+      }
+      await subscription.unsubscribe();
+    }
+
+    setReminderButtons(false);
+    setReminderStatus("Les rappels sont désactivés sur cet appareil.");
+  } catch (error) {
+    setReminderStatus(error.message || "La désactivation du rappel a échoué.", true);
+    console.error(error);
+  } finally {
+    disableReminderButton.disabled = false;
+  }
 }
 
 function showAuthForms(mode = "signIn") {
@@ -178,6 +428,7 @@ async function handleSession(session) {
     siteShell.hidden = false;
     setSessionStatus("");
     setAuthStatus("");
+    void loadReminderSettings(session);
     if (sessionCheckTimer) {
       clearInterval(sessionCheckTimer);
     }
@@ -404,6 +655,7 @@ async function loadSupabaseConfiguration() {
     setAuthStatus("Configurez SUPABASE_URL et SUPABASE_ANON_KEY dans Netlify.", true);
     return;
   }
+  vapidPublicKey = typeof config.vapidPublicKey === "string" ? config.vapidPublicKey : "";
 
   try {
     await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
@@ -599,6 +851,8 @@ function bindEvents() {
   passwordRecoveryForm.addEventListener("submit", submitPasswordRecovery);
   passwordUpdateForm.addEventListener("submit", submitPasswordUpdate);
   signUpForm.addEventListener("submit", submitSignUp);
+  saveReminderButton.addEventListener("click", () => { void saveReminderSettings(); });
+  disableReminderButton.addEventListener("click", () => { void disableReminderSettings(); });
 
   document.querySelector("#showSignUp").addEventListener("click", () => showAuthForms("signUp"));
   document.querySelector("#showSignIn").addEventListener("click", () => showAuthForms("signIn"));
@@ -649,6 +903,13 @@ function bindEvents() {
 
 async function start() {
   try {
+    setupInstallPrompt();
+    serviceWorkerRegistrationPromise = "serviceWorker" in navigator
+      ? navigator.serviceWorker.register("/service-worker.js").then((registration) => registration).catch((error) => {
+        console.error(error);
+        return null;
+      })
+      : Promise.resolve(null);
     await loadSupabaseConfiguration();
     if (!supabaseClient) {
       return;

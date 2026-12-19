@@ -9,6 +9,7 @@ export default async function handler() {
   return jsonResponse({
     supabaseUrl: config.url,
     anonKey: config.anonKey,
+    vapidPublicKey: process.env.VAPID_PUBLIC_KEY || "",
     googleEnabled: process.env.SUPABASE_GOOGLE_ENABLED === "true"
   });
 }
