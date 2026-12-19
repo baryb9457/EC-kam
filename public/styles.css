@@ -364,9 +364,9 @@ a:focus-visible {
 
 .auth-signature img {
   display: block;
-  width: 130px;
+  width: 145px;
   height: auto;
-  border-radius: 6px;
+  filter: drop-shadow(0 2px 5px rgba(36, 50, 79, 0.12));
 }
 
 .auth-signature p {
