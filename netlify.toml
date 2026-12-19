@@ -1,0 +1,9 @@
+[build]
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+
+[[edge_functions]]
+  function = "protect-quiz-app"
+  path = "/app.js"

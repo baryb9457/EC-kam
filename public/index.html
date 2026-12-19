@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f9fc">
+    <meta name="description" content="Créez un compte avec votre e-mail et votre téléphone pour réviser les principes et les valeurs de la République.">
+    <title>Révision civique — QCM</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="auth.js" defer></script>
+  </head>
+  <body>
+    <main class="auth-shell" id="loginGate">
+      <section class="auth-card" aria-labelledby="loginTitle">
+        <a class="brand auth-brand" href="#" aria-label="Révision civique">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="brand-copy">
+            <strong>Révision civique</strong>
+            <span>Le livret du citoyen · 2026</span>
+          </span>
+        </a>
+        <p class="eyebrow auth-eyebrow"><span class="eyebrow-dot"></span> Accès au QCM</p>
+        <h1 id="loginTitle">Connectez-vous pour réviser</h1>
+        <p class="auth-copy">Créez un compte ou connectez-vous. L’e-mail et le téléphone doivent être vérifiés avant d’accéder au QCM.</p>
+        <div id="authForms" hidden>
+          <form id="signInForm" class="auth-form">
+            <label class="auth-field" for="signInEmail">Adresse e-mail</label>
+            <input id="signInEmail" name="email" type="email" autocomplete="email" required>
+            <label class="auth-field" for="signInPassword">Mot de passe</label>
+            <input id="signInPassword" name="password" type="password" autocomplete="current-password" required>
+            <button class="button button-primary auth-submit" type="submit">Se connecter</button>
+            <p class="auth-switch">Pas encore de compte ? <button class="inline-button" id="showSignUp" type="button">Créer un compte</button></p>
+          </form>
+
+          <form id="signUpForm" class="auth-form" hidden>
+            <label class="auth-field" for="signUpEmail">Adresse e-mail</label>
+            <input id="signUpEmail" name="email" type="email" autocomplete="email" required>
+            <label class="auth-field" for="signUpPhone">Téléphone (format international)</label>
+            <input id="signUpPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+33612345678" pattern="\+[1-9][0-9]{7,14}" required>
+            <label class="auth-field" for="signUpPassword">Mot de passe (8 caractères minimum)</label>
+            <input id="signUpPassword" name="password" type="password" autocomplete="new-password" minlength="8" required>
+            <button class="button button-primary auth-submit" type="submit">Créer mon compte</button>
+            <p class="auth-switch">Déjà inscrit ? <button class="inline-button" id="showSignIn" type="button">Se connecter</button></p>
+          </form>
+
+          <div class="auth-divider" id="authDivider" hidden><span>ou</span></div>
+          <button class="button button-secondary auth-google" id="googleSignIn" type="button" hidden>Continuer avec Google</button>
+        </div>
+
+        <section id="phoneVerification" class="phone-verification" aria-labelledby="phoneTitle" hidden>
+          <h2 id="phoneTitle">Vérifiez votre téléphone</h2>
+          <p>Un code sera envoyé par SMS. Des frais de messagerie peuvent s’appliquer selon votre opérateur.</p>
+          <form id="phoneForm" class="auth-form">
+            <label class="auth-field" for="verifyPhoneNumber">Téléphone (format international)</label>
+            <input id="verifyPhoneNumber" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+33612345678" pattern="\+[1-9][0-9]{7,14}" required>
+            <button class="button button-primary auth-submit" type="submit">Envoyer le code SMS</button>
+          </form>
+          <form id="phoneOtpForm" class="auth-form" hidden>
+            <label class="auth-field" for="phoneOtpCode">Code reçu par SMS</label>
+            <input id="phoneOtpCode" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+            <button class="button button-primary auth-submit" type="submit">Vérifier le téléphone</button>
+            <button class="inline-button resend-button" id="resendPhoneOtp" type="button">Renvoyer le code</button>
+          </form>
+          <button class="inline-button back-to-login" id="returnToLogin" type="button">Retour à la connexion</button>
+        </section>
+
+        <p id="authStatus" class="auth-status" role="status" aria-live="polite">Chargement de la configuration du compte…</p>
+        <p class="auth-footnote">La progression est conservée sur cet appareil. La vérification du téléphone nécessite un service SMS configuré dans Supabase.</p>
+      </section>
+    </main>
+
+    <div id="siteShell" hidden>
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Révision civique, accueil">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="brand-copy">
+            <strong>Livret du Citoyen</strong>
+            <span>Révision QCM · édition 2026</span>
+          </span>
+        </a>
+        <nav class="primary-nav" aria-label="Navigation principale">
+          <button class="nav-button is-active" id="dashboardNav" type="button" aria-current="page"><span aria-hidden="true">▦</span> Tableau de bord</button>
+          <button class="nav-button" id="revisionNav" type="button"><span aria-hidden="true">◫</span> Révision</button>
+          <button class="nav-button" id="examNav" type="button"><span aria-hidden="true">☑</span> Examen blanc</button>
+          <button class="nav-button" id="errorsNav" type="button"><span aria-hidden="true">↻</span> Mes erreurs</button>
+          <button class="nav-button" id="adminAccess" type="button" hidden><span aria-hidden="true">⛨</span> Admin</button>
+        </nav>
+        <div class="header-actions">
+          <span class="account-label" id="accountLabel"></span>
+          <span class="session-status" id="sessionStatus" role="status" aria-live="polite" hidden></span>
+          <button class="text-button" id="resetProgress" type="button">Réinitialiser ma progression</button>
+          <button class="text-button" id="signOut" type="button">Se déconnecter</button>
+        </div>
+      </header>
+
+      <main class="page-shell">
+        <section class="intro" aria-labelledby="pageTitle">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot"></span> QCM d'entraînement · Partie 1</p>
+            <h1 id="pageTitle">Les valeurs de la République</h1>
+            <p class="intro-copy">Avancez à votre rythme, vérifiez vos réponses et retrouvez facilement les notions à revoir.</p>
+          </div>
+          <div class="source-note">
+            <span class="source-icon" aria-hidden="true">✳</span>
+            <span>QCM élaboré à partir du <strong>Livret du citoyen</strong><br>Édition mai 2026 · pages 5 à 14</span>
+          </div>
+        </section>
+
+        <section class="admin-panel" id="adminPanel" aria-labelledby="adminTitle" hidden>
+          <div class="admin-panel-heading">
+            <div>
+              <p class="eyebrow">Administration</p>
+              <h2 id="adminTitle">Gestion des utilisateurs</h2>
+            </div>
+            <button class="button button-secondary" id="refreshUsers" type="button">Actualiser</button>
+          </div>
+          <p class="admin-description">Vérifiez les coordonnées et confirmations. La suspension bloque l’accès sans supprimer le compte ni ses données.</p>
+          <p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p>
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">Compte</th>
+                  <th scope="col">Vérifications</th>
+                  <th scope="col">Inscription</th>
+                  <th scope="col">Dernière activité</th>
+                  <th scope="col">État / action</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsers"></tbody>
+            </table>
+          </div>
+          <div class="admin-pagination">
+            <button class="button button-secondary" id="adminPreviousPage" type="button" disabled>← Précédent</button>
+            <span id="adminPageLabel">Page 1</span>
+            <button class="button button-secondary" id="adminNextPage" type="button" disabled>Suivant →</button>
+          </div>
+        </section>
+
+        <section class="home-dashboard" id="homeDashboard" aria-label="Tableau de bord">
+          <div class="dashboard-overview">
+            <section class="overview-card" aria-label="Résumé de votre progression">
+              <div class="mastery-ring overview-ring" id="dashboardMasteryRing" role="img" aria-label="0 % des questions maîtrisées">
+                <div class="mastery-ring-inner">
+                  <strong id="dashboardMasteryPercent">0%</strong>
+                  <span>maîtrisé</span>
+                </div>
+              </div>
+              <div class="overview-stat">
+                <span>Questions vues</span>
+                <strong><span id="viewedCount">0</span> / <span id="dashboardTotalCount">0</span></strong>
+              </div>
+              <div class="overview-stat">
+                <span>Maîtrisées</span>
+                <strong id="dashboardMasteredCount">0</strong>
+              </div>
+              <div class="overview-stat">
+                <span>À revoir</span>
+                <strong id="reviewCount">0</strong>
+              </div>
+              <div class="overview-stat">
+                <span>Taux de réussite</span>
+                <strong id="dashboardSuccessRate">0 %</strong>
+              </div>
+            </section>
+
+            <div class="quick-actions" aria-label="Actions rapides">
+              <button class="action-card action-card-primary" id="startExam" type="button">
+                <span class="action-icon" aria-hidden="true">☑</span>
+                <span class="action-copy"><strong>Examen blanc</strong><span>40 questions · entraînement complet · objectif : 32/40</span></span>
+                <span class="action-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="action-card" id="startRandom" type="button">
+                <span class="action-icon" aria-hidden="true">⤨</span>
+                <span class="action-copy"><strong>Série aléatoire</strong><span>20 questions mélangées sur tout le livret</span></span>
+                <span class="action-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="action-card action-card-errors" id="reviewErrors" type="button">
+                <span class="action-icon" aria-hidden="true">↻</span>
+                <span class="action-copy"><strong>Mes erreurs</strong><span><span id="errorActionCount">0</span> question(s) à retravailler</span></span>
+                <span class="action-arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="dashboard-status" id="dashboardStatus" role="status" aria-live="polite"></p>
+
+          <section class="category-progress-section" aria-labelledby="categoryProgressTitle">
+            <h2 id="categoryProgressTitle">Progression par partie</h2>
+            <div class="category-progress-list" id="categoryProgress"></div>
+          </section>
+        </section>
+
+        <div class="dashboard">
+          <section class="quiz-card" aria-label="Questionnaire à choix multiples">
+            <div class="quiz-heading">
+              <label class="select-label" for="categorySelect">Votre parcours</label>
+              <select id="categorySelect" aria-label="Choisir un thème"></select>
+              <span class="session-counter" id="sessionCounter"></span>
+            </div>
+            <div class="session-track" aria-hidden="true"><span id="sessionTrack"></span></div>
+            <div id="quizContent" aria-live="polite"></div>
+          </section>
+
+          <aside class="progress-card" aria-labelledby="progressTitle">
+            <div class="progress-heading">
+              <div>
+                <p class="eyebrow">Votre tableau de bord</p>
+                <h2 id="progressTitle">Ma progression</h2>
+              </div>
+              <span class="progress-spark" aria-hidden="true">✳</span>
+            </div>
+
+            <div class="mastery">
+              <div class="mastery-ring" id="masteryRing" role="img" aria-label="0 % des questions maîtrisées">
+                <div class="mastery-ring-inner">
+                  <strong id="masteryPercent">0%</strong>
+                  <span>maîtrisées</span>
+                </div>
+              </div>
+              <div class="mastery-caption">
+                <strong><span id="masteredCount">0</span> / <span id="totalCount">0</span></strong>
+                <span>questions réussies au moins une fois</span>
+              </div>
+            </div>
+
+            <div class="stat-grid">
+              <div class="stat">
+                <span class="stat-value" id="attemptCount">0</span>
+                <span class="stat-label">réponses données</span>
+              </div>
+              <div class="stat">
+                <span class="stat-value" id="successRate">—</span>
+                <span class="stat-label">de bonnes réponses</span>
+              </div>
+            </div>
+
+            <div class="topics-heading">
+              <h3>Réviser par thème</h3>
+              <span id="topicCount"></span>
+            </div>
+            <nav class="topic-list" id="topicList" aria-label="Choisir un thème"></nav>
+
+            <div class="progress-footnote">
+              <span class="save-indicator" aria-hidden="true"></span>
+              Votre progression est enregistrée sur cet appareil.
+            </div>
+          </aside>
+        </div>
+
+        <aside class="usage-note" aria-label="À propos de ce site">
+          <span class="usage-note-icon" aria-hidden="true">i</span>
+          <div class="usage-note-copy">
+            <p><strong>Un site créé par Kam pour accompagner gratuitement</strong> les personnes qui souhaitent acquérir la nationalité française. Il est réservé à l’apprentissage et à la révision ; toute utilisation à des fins commerciales est interdite.</p>
+            <p class="contact-copy"><strong>Me contacter ou me soutenir :</strong>
+              <a href="mailto:baryb9457@gmail.com">baryb9457@gmail.com</a>
+              <span aria-hidden="true">·</span>
+              <a href="https://aliou.netlify.app/" target="_blank" rel="noopener noreferrer">Aliou - Développeur Web &amp; Technicien Informatique</a>
+            </p>
+          </div>
+        </aside>
+
+        <footer class="page-footer">
+          <span>Un pas à la fois, chaque réponse compte.</span>
+          <span>Révision civique <span aria-hidden="true">·</span> 2026</span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

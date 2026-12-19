@@ -1,0 +1,661 @@
+const authConfigUrl = "/.netlify/functions/supabase-config";
+const sessionUrl = "/.netlify/functions/supabase-session";
+const logoutUrl = "/.netlify/functions/supabase-logout";
+const adminUsersUrl = "/.netlify/functions/admin-users";
+const pendingPhoneKey = "revision-civique-pending-phone";
+
+const loginGate = document.querySelector("#loginGate");
+const siteShell = document.querySelector("#siteShell");
+const authForms = document.querySelector("#authForms");
+const signInForm = document.querySelector("#signInForm");
+const signUpForm = document.querySelector("#signUpForm");
+const phoneVerification = document.querySelector("#phoneVerification");
+const phoneForm = document.querySelector("#phoneForm");
+const phoneOtpForm = document.querySelector("#phoneOtpForm");
+const authStatus = document.querySelector("#authStatus");
+const adminPanel = document.querySelector("#adminPanel");
+const adminStatus = document.querySelector("#adminStatus");
+const adminUsers = document.querySelector("#adminUsers");
+
+let supabaseClient;
+let currentSession = null;
+let pendingPhone = "";
+let adminPage = 1;
+let adminHasNext = false;
+let appLoaded = false;
+let appLoading;
+let sessionCheckTimer;
+
+function setAuthStatus(message, isError = false) {
+  authStatus.textContent = message;
+  authStatus.classList.toggle("is-error", isError);
+}
+
+function setAdminStatus(message, isError = false) {
+  adminStatus.textContent = message;
+  adminStatus.classList.toggle("is-error", isError);
+}
+
+function setSessionStatus(message) {
+  const status = document.querySelector("#sessionStatus");
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function showAuthForms(mode = "signIn") {
+  authForms.hidden = false;
+  phoneVerification.hidden = true;
+  signInForm.hidden = mode !== "signIn";
+  signUpForm.hidden = mode !== "signUp";
+}
+
+function showPhoneVerification(user) {
+  authForms.hidden = true;
+  phoneVerification.hidden = false;
+  pendingPhone = sessionStorage.getItem(pendingPhoneKey) ||
+    user.user_metadata?.phone || user.phone || "";
+  document.querySelector("#verifyPhoneNumber").value = pendingPhone;
+  const codeWasSent = Boolean(sessionStorage.getItem(pendingPhoneKey));
+  phoneForm.hidden = codeWasSent;
+  phoneOtpForm.hidden = !codeWasSent;
+  setAuthStatus(codeWasSent
+    ? "Saisissez le code envoyé par SMS pour confirmer votre numéro."
+    : "Un numéro de téléphone vérifié est nécessaire pour accéder au QCM.");
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("La bibliothèque de connexion Supabase n’a pas pu être chargée."));
+    document.head.append(script);
+  });
+}
+
+async function loadQuizApp() {
+  if (appLoaded) {
+    return;
+  }
+  if (!appLoading) {
+    appLoading = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/app.js";
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("L’application de révision n’a pas pu être chargée."));
+      document.head.append(script);
+    });
+  }
+  try {
+    await appLoading;
+    appLoaded = true;
+  } catch (error) {
+    appLoading = null;
+    throw error;
+  }
+}
+
+async function establishServerSession(session) {
+  let response;
+  try {
+    response = await fetch(sessionUrl, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}` }
+    });
+  } catch (error) {
+    throw new Error("Le service Netlify de vérification est inaccessible.");
+  }
+
+  if (response.status === 401) {
+    throw new Error("Votre session a expiré. Reconnectez-vous.");
+  }
+  if (response.status === 403) {
+    throw new Error(await readResponseError(response, "Votre compte ne peut pas accéder au site."));
+  }
+  if (!response.ok) {
+    throw new Error("Netlify n’a pas pu valider votre session.");
+  }
+
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new Error("Le service Netlify a renvoyé une réponse invalide.");
+  }
+}
+
+async function handleSession(session) {
+  if (!session) {
+    currentSession = null;
+    pendingPhone = "";
+    sessionStorage.removeItem(pendingPhoneKey);
+    if (sessionCheckTimer) {
+      clearInterval(sessionCheckTimer);
+      sessionCheckTimer = null;
+    }
+    loginGate.hidden = false;
+    siteShell.hidden = true;
+    adminPanel.hidden = true;
+    document.querySelector("#adminAccess").hidden = true;
+    showAuthForms("signIn");
+    setAuthStatus("Connectez-vous ou créez un compte pour continuer.");
+    return;
+  }
+
+  currentSession = session;
+  const user = session.user;
+  loginGate.hidden = false;
+  siteShell.hidden = true;
+
+  if (!user.email_confirmed_at) {
+    showAuthForms("signIn");
+    setAuthStatus("Confirmez votre adresse e-mail avec le lien reçu, puis connectez-vous.");
+    return;
+  }
+  if (!user.phone_confirmed_at) {
+    showPhoneVerification(user);
+    return;
+  }
+
+  showAuthForms("signIn");
+  setAuthStatus("Vérification de votre compte…");
+  try {
+    const access = await establishServerSession(session);
+    window.revisionCiviqueUserId = user.id;
+    document.querySelector("#accountLabel").textContent = user.email || "";
+    document.querySelector("#adminAccess").hidden = access.isAdmin !== true;
+    adminPanel.hidden = true;
+    await loadQuizApp();
+    loginGate.hidden = true;
+    siteShell.hidden = false;
+    setSessionStatus("");
+    setAuthStatus("");
+    if (sessionCheckTimer) {
+      clearInterval(sessionCheckTimer);
+    }
+    sessionCheckTimer = setInterval(() => { void checkCurrentSession(); }, 5 * 60 * 1000);
+  } catch (error) {
+    setAuthStatus(error.message, true);
+    console.error(error);
+  }
+}
+
+async function checkCurrentSession() {
+  if (!currentSession || siteShell.hidden) {
+    return;
+  }
+
+  try {
+    await establishServerSession(currentSession);
+  } catch (error) {
+    const message = error.message;
+    siteShell.hidden = true;
+    loginGate.hidden = false;
+    adminPanel.hidden = true;
+    document.querySelector("#adminAccess").hidden = true;
+    try {
+      await supabaseClient.auth.signOut({ scope: "local" });
+    } catch (signOutError) {
+      console.error(signOutError);
+    }
+    currentSession = null;
+    setAuthStatus(message, true);
+    console.error(error);
+  }
+}
+
+async function readResponseError(response, fallback) {
+  try {
+    const result = await response.json();
+    return typeof result.error === "string" ? result.error : fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function isValidPhone(phone) {
+  return /^\+[1-9][0-9]{7,14}$/.test(phone);
+}
+
+async function signOut() {
+  const response = await fetch(logoutUrl, { method: "POST" });
+  if (!response.ok) {
+    throw new Error("Netlify n’a pas pu fermer la session sécurisée.");
+  }
+
+  sessionStorage.removeItem(pendingPhoneKey);
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) {
+    throw new Error(error.message);
+  }
+  window.location.reload();
+}
+
+async function submitSignIn(event) {
+  event.preventDefault();
+  const button = signInForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  setAuthStatus("Connexion en cours…");
+
+  try {
+    const form = new FormData(signInForm);
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: String(form.get("email")).trim(),
+      password: String(form.get("password"))
+    });
+    if (error) {
+      setAuthStatus(error.message, true);
+      return;
+    }
+    if (data.session) {
+      await handleSession(data.session);
+    }
+  } catch (error) {
+    setAuthStatus("La connexion a échoué. Vérifiez votre réseau et réessayez.", true);
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function submitSignUp(event) {
+  event.preventDefault();
+  const button = signUpForm.querySelector('button[type="submit"]');
+  const form = new FormData(signUpForm);
+  const email = String(form.get("email")).trim();
+  const phone = String(form.get("phone")).trim();
+  const password = String(form.get("password"));
+  if (!isValidPhone(phone)) {
+    setAuthStatus("Saisissez un numéro au format international, par exemple +33612345678.", true);
+    return;
+  }
+
+  button.disabled = true;
+  setAuthStatus("Création du compte…");
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { phone },
+        emailRedirectTo: window.location.origin
+      }
+    });
+    if (error) {
+      setAuthStatus(error.message, true);
+      return;
+    }
+    if (data.session) {
+      await handleSession(data.session);
+      return;
+    }
+
+    signUpForm.reset();
+    showAuthForms("signIn");
+    setAuthStatus("Compte créé. Confirmez votre adresse e-mail avec le lien reçu, puis connectez-vous.");
+  } catch (error) {
+    setAuthStatus("La création du compte a échoué. Vérifiez votre réseau et réessayez.", true);
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function requestPhoneCode(event) {
+  event.preventDefault();
+  const phone = document.querySelector("#verifyPhoneNumber").value.trim();
+  const button = phoneForm.querySelector('button[type="submit"]');
+  if (!isValidPhone(phone)) {
+    setAuthStatus("Saisissez un numéro au format international, par exemple +33612345678.", true);
+    return;
+  }
+
+  button.disabled = true;
+  setAuthStatus("Envoi du code SMS…");
+  try {
+    const { error } = await supabaseClient.auth.updateUser({ phone });
+    if (error) {
+      setAuthStatus(error.message, true);
+      return;
+    }
+
+    pendingPhone = phone;
+    sessionStorage.setItem(pendingPhoneKey, phone);
+    phoneForm.hidden = true;
+    phoneOtpForm.hidden = false;
+    setAuthStatus("Code envoyé. Saisissez-le pour confirmer votre numéro.");
+    document.querySelector("#phoneOtpCode").focus();
+  } catch (error) {
+    setAuthStatus("L’envoi du code a échoué. Vérifiez votre réseau et réessayez.", true);
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function verifyPhoneCode(event) {
+  event.preventDefault();
+  const token = document.querySelector("#phoneOtpCode").value.trim();
+  const button = phoneOtpForm.querySelector('button[type="submit"]');
+  if (!pendingPhone || !/^[0-9]{6}$/.test(token)) {
+    setAuthStatus("Saisissez le code SMS à six chiffres.", true);
+    return;
+  }
+
+  button.disabled = true;
+  setAuthStatus("Vérification du téléphone…");
+  try {
+    const { data, error } = await supabaseClient.auth.verifyOtp({
+      phone: pendingPhone,
+      token,
+      type: "phone_change"
+    });
+    if (error) {
+      setAuthStatus(error.message, true);
+      return;
+    }
+
+    sessionStorage.removeItem(pendingPhoneKey);
+    pendingPhone = "";
+    await handleSession(data.session);
+  } catch (error) {
+    setAuthStatus("La vérification du code a échoué. Vérifiez le code reçu et réessayez.", true);
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function resendPhoneCode() {
+  if (!pendingPhone) {
+    setAuthStatus("Saisissez d’abord votre numéro de téléphone.", true);
+    return;
+  }
+
+  const button = document.querySelector("#resendPhoneOtp");
+  button.disabled = true;
+  try {
+    const { error } = await supabaseClient.auth.resend({
+      type: "phone_change",
+      phone: pendingPhone
+    });
+    if (error) {
+      setAuthStatus(error.message, true);
+      return;
+    }
+    setAuthStatus("Un nouveau code a été envoyé par SMS.");
+  } catch (error) {
+    setAuthStatus("Le renvoi du code a échoué. Réessayez dans quelques instants.", true);
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadSupabaseConfiguration() {
+  let response;
+  try {
+    response = await fetch(authConfigUrl);
+  } catch (error) {
+    setAuthStatus("Déployez le site et ses fonctions sur Netlify pour activer les comptes.", true);
+    console.error(error);
+    return;
+  }
+  if (!response.ok) {
+    const message = await readResponseError(response, "La configuration Supabase est indisponible.");
+    setAuthStatus(message, true);
+    return;
+  }
+
+  let config;
+  try {
+    config = await response.json();
+  } catch (error) {
+    setAuthStatus("La configuration Supabase renvoyée par Netlify est invalide.", true);
+    console.error(error);
+    return;
+  }
+  if (!config.supabaseUrl || !config.anonKey) {
+    setAuthStatus("Configurez SUPABASE_URL et SUPABASE_ANON_KEY dans Netlify.", true);
+    return;
+  }
+
+  try {
+    await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+  } catch (error) {
+    setAuthStatus(error.message, true);
+    console.error(error);
+    return;
+  }
+  if (!window.supabase || typeof window.supabase.createClient !== "function") {
+    setAuthStatus("La bibliothèque Supabase n’est pas disponible.", true);
+    return;
+  }
+
+  supabaseClient = window.supabase.createClient(config.supabaseUrl, config.anonKey, {
+    auth: {
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      persistSession: true,
+      flowType: "pkce"
+    }
+  });
+
+  authForms.hidden = false;
+  const googleEnabled = config.googleEnabled === true;
+  document.querySelector("#authDivider").hidden = !googleEnabled;
+  document.querySelector("#googleSignIn").hidden = !googleEnabled;
+
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    queueMicrotask(() => { void handleSession(session); });
+  });
+
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error) {
+    setAuthStatus(error.message, true);
+    return;
+  }
+  if (data.session) {
+    await handleSession(data.session);
+  } else {
+    showAuthForms("signIn");
+    setAuthStatus("Connectez-vous ou créez un compte pour commencer.");
+  }
+}
+
+function formatDate(value) {
+  if (!value) {
+    return "Jamais";
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("fr-FR");
+}
+
+function addCell(row, content, className = "") {
+  const cell = document.createElement("td");
+  if (className) {
+    cell.className = className;
+  }
+  cell.textContent = content;
+  row.append(cell);
+  return cell;
+}
+
+function addVerificationBadge(container, label, verified) {
+  const badge = document.createElement("span");
+  badge.className = `admin-badge ${verified ? "is-verified" : "is-unverified"}`;
+  badge.textContent = `${label} ${verified ? "vérifié" : "à vérifier"}`;
+  container.append(badge);
+}
+
+function renderAdminUsers(users) {
+  adminUsers.replaceChildren();
+  for (const user of users) {
+    const row = document.createElement("tr");
+    const account = document.createElement("td");
+    const email = document.createElement("strong");
+    email.className = "admin-user-email";
+    email.textContent = user.email || "E-mail absent";
+    const phone = document.createElement("span");
+    phone.className = "admin-user-phone";
+    phone.textContent = user.phone || "Téléphone absent";
+    account.append(email, phone);
+    row.append(account);
+
+    const verification = document.createElement("td");
+    const badgeList = document.createElement("div");
+    badgeList.className = "admin-badges";
+    addVerificationBadge(badgeList, "E-mail", user.emailConfirmed);
+    addVerificationBadge(badgeList, "Téléphone", user.phoneConfirmed);
+    verification.append(badgeList);
+    row.append(verification);
+
+    addCell(row, formatDate(user.createdAt));
+    addCell(row, formatDate(user.lastSignInAt));
+
+    const actionCell = document.createElement("td");
+    const bannedUntil = user.bannedUntil ? new Date(user.bannedUntil) : null;
+    const isBanned = bannedUntil && !Number.isNaN(bannedUntil.getTime()) && bannedUntil.getTime() > Date.now();
+    const controls = document.createElement("div");
+    controls.className = "admin-user-actions";
+    const state = document.createElement("span");
+    state.className = `admin-badge ${isBanned ? "is-suspended" : "is-active"}`;
+    state.textContent = isBanned ? "Suspendu" : "Actif";
+    const action = document.createElement("button");
+    action.className = `button ${isBanned ? "button-primary" : "button-secondary"} admin-action`;
+    action.type = "button";
+    action.textContent = isBanned ? "Rétablir" : "Suspendre";
+    action.disabled = user.id === currentSession?.user.id;
+    action.addEventListener("click", () => changeUserStatus(user, isBanned ? "restore" : "suspend"));
+    controls.append(state, action);
+    actionCell.append(controls);
+    row.append(actionCell);
+    adminUsers.append(row);
+  }
+}
+
+async function loadAdminUsers(page = 1) {
+  if (!currentSession || adminPanel.hidden) {
+    return;
+  }
+  setAdminStatus("Chargement de la liste des utilisateurs…");
+  document.querySelector("#refreshUsers").disabled = true;
+
+  try {
+    const response = await fetch(`${adminUsersUrl}?page=${page}`, {
+      headers: { Authorization: `Bearer ${currentSession.access_token}` }
+    });
+    if (!response.ok) {
+      throw new Error(await readResponseError(response, "Impossible de charger les utilisateurs."));
+    }
+    const result = await response.json();
+    renderAdminUsers(result.users);
+    adminPage = result.page;
+    adminHasNext = result.hasNext;
+    document.querySelector("#adminPageLabel").textContent = `Page ${adminPage}`;
+    document.querySelector("#adminPreviousPage").disabled = adminPage <= 1;
+    document.querySelector("#adminNextPage").disabled = !adminHasNext;
+    setAdminStatus(`${result.users.length} compte${result.users.length === 1 ? "" : "s"} affiché${result.users.length === 1 ? "" : "s"}.`);
+  } catch (error) {
+    setAdminStatus(error.message, true);
+    console.error(error);
+  } finally {
+    document.querySelector("#refreshUsers").disabled = false;
+  }
+}
+
+async function changeUserStatus(user, action) {
+  const actionLabel = action === "suspend" ? "suspendre" : "rétablir";
+  if (!window.confirm(`Confirmer l’action « ${actionLabel} » pour ${user.email || "cet utilisateur"} ?`)) {
+    return;
+  }
+
+  setAdminStatus(`${action === "suspend" ? "Suspension" : "Rétablissement"} du compte…`);
+  try {
+    const response = await fetch(adminUsersUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${currentSession.access_token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ userId: user.id, action })
+    });
+    if (!response.ok) {
+      throw new Error(await readResponseError(response, "L’action sur ce compte a échoué."));
+    }
+    await loadAdminUsers(adminPage);
+  } catch (error) {
+    setAdminStatus(error.message, true);
+    console.error(error);
+  }
+}
+
+function bindEvents() {
+  signInForm.addEventListener("submit", submitSignIn);
+  signUpForm.addEventListener("submit", submitSignUp);
+  phoneForm.addEventListener("submit", requestPhoneCode);
+  phoneOtpForm.addEventListener("submit", verifyPhoneCode);
+
+  document.querySelector("#showSignUp").addEventListener("click", () => showAuthForms("signUp"));
+  document.querySelector("#showSignIn").addEventListener("click", () => showAuthForms("signIn"));
+  document.querySelector("#resendPhoneOtp").addEventListener("click", resendPhoneCode);
+  document.querySelector("#returnToLogin").addEventListener("click", async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      setAuthStatus(error.message, true);
+      console.error(error);
+    }
+  });
+  document.querySelector("#googleSignIn").addEventListener("click", async () => {
+    setAuthStatus("Redirection vers Google…");
+    try {
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin }
+      });
+      if (error) {
+        setAuthStatus(error.message, true);
+      }
+    } catch (error) {
+      setAuthStatus("La connexion Google a échoué. Réessayez dans quelques instants.", true);
+      console.error(error);
+    }
+  });
+  document.querySelector("#signOut").addEventListener("click", async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      setSessionStatus(error.message);
+      console.error(error);
+    }
+  });
+
+  document.querySelector("#adminAccess").addEventListener("click", () => {
+    adminPanel.hidden = !adminPanel.hidden;
+    if (!adminPanel.hidden) {
+      loadAdminUsers(1);
+    }
+  });
+  document.querySelector("#refreshUsers").addEventListener("click", () => loadAdminUsers(adminPage));
+  document.querySelector("#adminPreviousPage").addEventListener("click", () => loadAdminUsers(adminPage - 1));
+  document.querySelector("#adminNextPage").addEventListener("click", () => {
+    if (adminHasNext) {
+      loadAdminUsers(adminPage + 1);
+    }
+  });
+}
+
+async function start() {
+  try {
+    await loadSupabaseConfiguration();
+    if (!supabaseClient) {
+      return;
+    }
+    bindEvents();
+  } catch (error) {
+    setAuthStatus(error.message, true);
+    console.error(error);
+  }
+}
+
+start();
