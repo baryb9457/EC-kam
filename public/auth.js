@@ -2,6 +2,7 @@ const authConfigUrl = "/.netlify/functions/supabase-config";
 const sessionUrl = "/.netlify/functions/supabase-session";
 const logoutUrl = "/.netlify/functions/supabase-logout";
 const adminUsersUrl = "/.netlify/functions/admin-users";
+const suspensionNoticeUrl = "/.netlify/functions/suspension-notice";
 const reminderSubscriptionsUrl = "/.netlify/functions/reminder-subscriptions";
 
 const loginGate = document.querySelector("#loginGate");
@@ -499,11 +500,37 @@ async function submitSignIn(event) {
 
   try {
     const form = new FormData(signInForm);
+    const email = String(form.get("email")).trim();
+    const password = String(form.get("password"));
     const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email: String(form.get("email")).trim(),
-      password: String(form.get("password"))
+      email,
+      password
     });
     if (error) {
+      if (error.code === "user_banned" || /user is banned/i.test(error.message || "")) {
+        try {
+          const response = await fetch(suspensionNoticeUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+          });
+          if (!response.ok) {
+            throw new Error("Le motif de suspension n’a pas pu être chargé.");
+          }
+          const result = await response.json();
+          const reason = typeof result.reason === "string" ? result.reason.trim() : "";
+          setAuthStatus(
+            reason
+              ? `Votre compte est suspendu. Motif : ${reason}`
+              : "Votre compte est suspendu. Contactez l’administrateur pour connaître le motif.",
+            true
+          );
+        } catch (noticeError) {
+          setAuthStatus("Votre compte est suspendu, mais le motif n’a pas pu être chargé. Contactez l’administrateur.", true);
+          console.error(noticeError);
+        }
+        return;
+      }
       setAuthStatus(error.message, true);
       return;
     }
@@ -783,6 +810,26 @@ function renderAdminUsers(users) {
     action.addEventListener("click", () => changeUserStatus(user, isBanned ? "restore" : "suspend"));
     controls.append(state, action);
     actionCell.append(controls);
+    if (isBanned) {
+      const reasonEditor = document.createElement("div");
+      reasonEditor.className = "admin-suspension-reason";
+      const reasonLabel = document.createElement("label");
+      reasonLabel.textContent = "Motif affiché à la connexion";
+      const reasonInput = document.createElement("textarea");
+      reasonInput.maxLength = 1000;
+      reasonInput.rows = 3;
+      reasonInput.value = user.suspensionReason || "";
+      reasonInput.setAttribute("aria-label", `Motif de suspension pour ${user.email || "ce compte"}`);
+      const saveReason = document.createElement("button");
+      saveReason.className = "button button-secondary admin-action";
+      saveReason.type = "button";
+      saveReason.textContent = user.suspensionReason ? "Modifier le motif" : "Ajouter le motif";
+      saveReason.disabled = user.id === currentSession?.user.id;
+      saveReason.addEventListener("click", () => updateSuspensionReason(user, reasonInput.value));
+      reasonLabel.append(reasonInput);
+      reasonEditor.append(reasonLabel, saveReason);
+      actionCell.append(reasonEditor);
+    }
     row.append(actionCell);
     adminUsers.append(row);
   }
@@ -823,12 +870,50 @@ async function loadAdminUsers(page = 1) {
 }
 
 async function changeUserStatus(user, action) {
+  let reason = "";
+  if (action === "suspend") {
+    const enteredReason = window.prompt("Indiquez le motif de suspension à afficher lors de la prochaine connexion.");
+    if (enteredReason === null) {
+      return;
+    }
+    reason = enteredReason.trim();
+    if (!reason) {
+      setAdminStatus("Le motif de suspension est obligatoire.", true);
+      return;
+    }
+    if (reason.length > 1000) {
+      setAdminStatus("Le motif ne peut pas dépasser 1 000 caractères.", true);
+      return;
+    }
+  }
+
   const actionLabel = action === "suspend" ? "suspendre" : "rétablir";
   if (!window.confirm(`Confirmer l’action « ${actionLabel} » pour ${user.email || "cet utilisateur"} ?`)) {
     return;
   }
 
-  setAdminStatus(`${action === "suspend" ? "Suspension" : "Rétablissement"} du compte…`);
+  await sendAdminUserAction(user, action, reason);
+}
+
+async function updateSuspensionReason(user, reason) {
+  if (!reason.trim()) {
+    setAdminStatus("Le motif de suspension ne peut pas être vide.", true);
+    return;
+  }
+  if (reason.trim().length > 1000) {
+    setAdminStatus("Le motif ne peut pas dépasser 1 000 caractères.", true);
+    return;
+  }
+  await sendAdminUserAction(user, "updateReason", reason.trim());
+}
+
+async function sendAdminUserAction(user, action, reason = "") {
+  const actionMessage = action === "suspend"
+    ? "Suspension du compte…"
+    : action === "restore"
+      ? "Rétablissement du compte…"
+      : "Enregistrement du motif…";
+  setAdminStatus(actionMessage);
   try {
     const response = await fetch(adminUsersUrl, {
       method: "POST",
@@ -836,12 +921,15 @@ async function changeUserStatus(user, action) {
         Authorization: `Bearer ${currentSession.access_token}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ userId: user.id, action })
+      body: JSON.stringify({ userId: user.id, action, ...(reason ? { reason } : {}) })
     });
     if (!response.ok) {
       throw new Error(await readResponseError(response, "L’action sur ce compte a échoué."));
     }
     await loadAdminUsers(adminPage);
+    if (action === "updateReason") {
+      setAdminStatus("Le motif a été enregistré.");
+    }
   } catch (error) {
     setAdminStatus(error.message, true);
     console.error(error);
