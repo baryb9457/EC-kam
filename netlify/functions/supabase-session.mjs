@@ -7,6 +7,7 @@ import {
   isSupabaseUserBanned,
   jsonResponse
 } from "../lib/supabase.mjs";
+import { getUserProfileError } from "../lib/user-profile.mjs";
 
 function getTokenExpiry(accessToken) {
   try {
@@ -36,8 +37,15 @@ export default async function handler(request) {
   if (!user) {
     return jsonResponse({ error: "The Supabase session is invalid or expired." }, 401);
   }
+  const profileError = getUserProfileError(user);
+  if (profileError) {
+    return jsonResponse({ error: profileError, code: "invalid_profile" }, 403);
+  }
   if (!hasVerifiedEmail(user)) {
-    return jsonResponse({ error: "Your email address must be verified." }, 403);
+    return jsonResponse({
+      error: "Your email address must be verified.",
+      code: "email_not_confirmed"
+    }, 403);
   }
   if (isSupabaseUserBanned(user)) {
     const reason = typeof user.app_metadata?.suspension_reason === "string"

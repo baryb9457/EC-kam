@@ -43,6 +43,11 @@ function adminAuthUser() {
     id: adminId,
     email: "admin@example.com",
     email_confirmed_at: "2026-12-19T12:00:00.000Z",
+    user_metadata: {
+      first_name: "Admin",
+      last_name: "User",
+      phone: "+33123456789"
+    },
     banned_until: null
   });
 }

@@ -3,12 +3,14 @@ export function getSupabaseConfig() {
   const anonKey = process.env.SUPABASE_ANON_KEY;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY?.trim() || "";
+  const turnstileSecretKey = process.env.TURNSTILE_SECRET_KEY || "";
 
   if (!url || !anonKey) {
     return null;
   }
 
-  return { url, anonKey, serviceRoleKey, adminEmail };
+  return { url, anonKey, serviceRoleKey, adminEmail, turnstileSiteKey, turnstileSecretKey };
 }
 
 export function getBearerToken(request) {
@@ -36,7 +38,8 @@ export async function getSupabaseUser(accessToken, config) {
 }
 
 export function hasVerifiedEmail(user) {
-  return Boolean(user.email_confirmed_at);
+  return Boolean(user.email_confirmed_at) &&
+    user.app_metadata?.email_confirmation_skipped !== true;
 }
 
 export function isSupabaseUserBanned(user) {

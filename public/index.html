@@ -26,7 +26,7 @@
         </a>
         <p class="eyebrow auth-eyebrow"><span class="eyebrow-dot"></span> Accès au QCM</p>
         <h1 id="loginTitle">Connectez-vous pour réviser</h1>
-        <p class="auth-copy">Créez un compte ou connectez-vous. La confirmation de votre adresse e-mail est nécessaire pour accéder au QCM.</p>
+        <p class="auth-copy">Créez un compte avec un nom, un prénom, une adresse e-mail et un téléphone valides. Ces données sont vérifiées avant l’accès.</p>
         <div id="authForms" hidden>
           <form id="signInForm" class="auth-form">
             <label class="auth-field" for="signInEmail">Adresse e-mail</label>
@@ -59,13 +59,27 @@
             <label class="auth-field" for="signUpLastName">Nom</label>
             <input id="signUpLastName" name="lastName" type="text" autocomplete="family-name" maxlength="80" required>
             <label class="auth-field" for="signUpEmail">Adresse e-mail</label>
-            <input id="signUpEmail" name="email" type="email" autocomplete="email" required>
+            <input id="signUpEmail" name="email" type="email" autocomplete="email" maxlength="320" required>
             <label class="auth-field" for="signUpPhone">Téléphone (format international)</label>
             <input id="signUpPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+33612345678" pattern="\+[1-9][0-9]{7,14}" required>
             <label class="auth-field" for="signUpPassword">Mot de passe (8 caractères minimum)</label>
             <input id="signUpPassword" name="password" type="password" autocomplete="new-password" minlength="8" required>
-            <button class="button button-primary auth-submit" type="submit">Créer mon compte</button>
+            <div id="signupCaptcha" class="auth-captcha"></div>
+            <button class="button button-primary auth-submit" type="submit" disabled>Créer mon compte</button>
             <p class="auth-switch">Déjà inscrit ? <button class="inline-button" id="showSignIn" type="button">Se connecter</button></p>
+          </form>
+
+          <form id="profileCompletionForm" class="auth-form" hidden>
+            <p class="auth-switch">Complétez les informations manquantes avant d’accéder au QCM.</p>
+            <span class="auth-field" id="profileCompletionEmail"></span>
+            <label class="auth-field" for="profileFirstName">Prénom</label>
+            <input id="profileFirstName" name="firstName" type="text" autocomplete="given-name" maxlength="80" required>
+            <label class="auth-field" for="profileLastName">Nom</label>
+            <input id="profileLastName" name="lastName" type="text" autocomplete="family-name" maxlength="80" required>
+            <label class="auth-field" for="profilePhone">Téléphone (format international)</label>
+            <input id="profilePhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+33612345678" pattern="\+[1-9][0-9]{7,14}" required>
+            <button class="button button-primary auth-submit" type="submit">Enregistrer et continuer</button>
+            <p class="auth-switch"><button class="inline-button" id="profileCompletionSignOut" type="button">Se déconnecter</button></p>
           </form>
 
           <div class="auth-divider" id="authDivider" hidden><span>ou</span></div>
@@ -73,7 +87,7 @@
         </div>
 
         <p id="authStatus" class="auth-status" role="status" aria-live="polite">Chargement de la configuration du compte…</p>
-        <p id="authFootnote" class="auth-footnote">Un lien de confirmation sera envoyé à votre adresse e-mail.</p>
+        <p id="authFootnote" class="auth-footnote">Vous devez confirmer votre adresse e-mail avant d’accéder au QCM. Vérifiez aussi vos courriers indésirables.</p>
         <footer class="auth-signature">
           <img src="k_a_m.png" alt="Logo KAM">
           <p>Créé par <a href="https://aliou.netlify.app/" target="_blank" rel="noopener noreferrer" aria-label="Visiter le site web de KAM"><strong>KAM</strong></a></p>

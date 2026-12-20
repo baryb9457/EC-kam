@@ -30,6 +30,11 @@ test("returns the suspension reason only to the authenticated account", async ()
     id: "223e4567-e89b-12d3-a456-426614174000",
     email: "student@example.com",
     email_confirmed_at: "2026-12-19T12:00:00.000Z",
+    user_metadata: {
+      first_name: "Student",
+      last_name: "Example",
+      phone: "+33123456789"
+    },
     banned_until: "2027-01-01T00:00:00.000Z",
     app_metadata: { suspension_reason: "Compte suspendu pour vérification." }
   });
@@ -45,5 +50,54 @@ test("returns the suspension reason only to the authenticated account", async ()
     error: "Ce compte a été suspendu par un administrateur. Motif : Compte suspendu pour vérification.",
     code: "account_suspended"
   });
+  assert.equal(response.headers.get("set-cookie"), null);
+});
+
+test("refuses access when required profile data is invalid", async () => {
+  globalThis.fetch = async () => Response.json({
+    id: "223e4567-e89b-12d3-a456-426614174000",
+    email: "student@example.com",
+    email_confirmed_at: "2026-12-19T12:00:00.000Z",
+    user_metadata: {
+      first_name: "Student",
+      last_name: "Example",
+      phone: "0612345678"
+    },
+    banned_until: null
+  });
+
+  const response = await handler(new Request("https://unit-test.invalid/.netlify/functions/supabase-session", {
+    method: "POST",
+    headers: { Authorization: "Bearer user-access-token" }
+  }));
+  const result = await response.json();
+
+  assert.equal(response.status, 403);
+  assert.match(result.error, /numéro au format international/);
+  assert.equal(result.code, "invalid_profile");
+  assert.equal(response.headers.get("set-cookie"), null);
+});
+
+test("refuses access to accounts marked as created without email confirmation", async () => {
+  globalThis.fetch = async () => Response.json({
+    id: "223e4567-e89b-12d3-a456-426614174000",
+    email: "student@example.com",
+    email_confirmed_at: "2026-12-19T12:00:00.000Z",
+    user_metadata: {
+      first_name: "Student",
+      last_name: "Example",
+      phone: "+33123456789"
+    },
+    app_metadata: { email_confirmation_skipped: true }
+  });
+
+  const response = await handler(new Request("https://unit-test.invalid/.netlify/functions/supabase-session", {
+    method: "POST",
+    headers: { Authorization: "Bearer user-access-token" }
+  }));
+  const result = await response.json();
+
+  assert.equal(response.status, 403);
+  assert.equal(result.code, "email_not_confirmed");
   assert.equal(response.headers.get("set-cookie"), null);
 });

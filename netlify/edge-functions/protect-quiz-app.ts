@@ -1,3 +1,5 @@
+import { getUserProfileError } from "../lib/user-profile.mjs";
+
 function deny(status, message) {
   return new Response(message, {
     status,
@@ -38,7 +40,11 @@ export default async function handler(request, context) {
   }
 
   const user = await response.json();
-  if (!user.email_confirmed_at) {
+  const profileError = getUserProfileError(user);
+  if (profileError) {
+    return deny(403, profileError);
+  }
+  if (!user.email_confirmed_at || user.app_metadata?.email_confirmation_skipped === true) {
     return deny(403, "Email confirmation is required.");
   }
   const bannedUntil = Date.parse(user.banned_until || "");

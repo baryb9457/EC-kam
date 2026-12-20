@@ -39,6 +39,11 @@ function verifiedUserResponse() {
     id: "123e4567-e89b-12d3-a456-426614174000",
     email: "student@example.com",
     email_confirmed_at: "2026-12-19T12:00:00.000Z",
+    user_metadata: {
+      first_name: "Student",
+      last_name: "Example",
+      phone: "+33123456789"
+    },
     banned_until: null
   });
 }
@@ -80,6 +85,11 @@ test("requires a confirmed email before saving reminders", async () => {
     id: "123e4567-e89b-12d3-a456-426614174000",
     email: "student@example.com",
     email_confirmed_at: null,
+    user_metadata: {
+      first_name: "Student",
+      last_name: "Example",
+      phone: "+33123456789"
+    },
     banned_until: null
   });
   const response = await handler(request({}));

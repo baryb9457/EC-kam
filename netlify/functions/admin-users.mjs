@@ -7,6 +7,7 @@ import {
   isSupabaseUserBanned,
   jsonResponse
 } from "../lib/supabase.mjs";
+import { getUserProfileError } from "../lib/user-profile.mjs";
 
 const pageSize = 50;
 const countPageSize = 1000;
@@ -25,7 +26,8 @@ async function getAdminUser(request, config) {
   if (!user) {
     return { response: jsonResponse({ error: "The Supabase session is invalid or expired." }, 401) };
   }
-  if (!hasVerifiedEmail(user) || isSupabaseUserBanned(user) || !isConfiguredAdmin(user, config.adminEmail)) {
+  if (getUserProfileError(user) || !hasVerifiedEmail(user) ||
+      isSupabaseUserBanned(user) || !isConfiguredAdmin(user, config.adminEmail)) {
     return { response: jsonResponse({ error: "Admin access is not permitted." }, 403) };
   }
 
@@ -79,7 +81,7 @@ function userSummary(user) {
     firstName: typeof metadata.first_name === "string" ? metadata.first_name : "",
     lastName: typeof metadata.last_name === "string" ? metadata.last_name : "",
     phone: user.phone || (typeof metadata.phone === "string" ? metadata.phone : ""),
-    emailConfirmed: Boolean(user.email_confirmed_at),
+    emailConfirmed: hasVerifiedEmail(user),
     createdAt: user.created_at || null,
     lastSignInAt: user.last_sign_in_at || null,
     bannedUntil: user.banned_until || null,

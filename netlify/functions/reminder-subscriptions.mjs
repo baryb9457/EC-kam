@@ -6,6 +6,7 @@ import {
   isSupabaseUserBanned,
   jsonResponse
 } from "../lib/supabase.mjs";
+import { getUserProfileError } from "../lib/user-profile.mjs";
 
 const tableUrl = "revision_reminder_subscriptions";
 const allowedPushHosts = [
@@ -85,6 +86,9 @@ async function getAuthenticatedUser(request, config) {
   const user = await getSupabaseUser(accessToken, config);
   if (!user) {
     return { response: jsonResponse({ error: "The Supabase session is invalid or expired." }, 401) };
+  }
+  if (getUserProfileError(user)) {
+    return { response: jsonResponse({ error: "A complete, valid user profile is required." }, 403) };
   }
   if (!hasVerifiedEmail(user) || isSupabaseUserBanned(user)) {
     return { response: jsonResponse({ error: "A verified, active account is required." }, 403) };

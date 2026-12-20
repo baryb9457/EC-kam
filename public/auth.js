@@ -3,6 +3,7 @@ const sessionUrl = "/.netlify/functions/supabase-session";
 const logoutUrl = "/.netlify/functions/supabase-logout";
 const adminUsersUrl = "/.netlify/functions/admin-users";
 const suspensionNoticeUrl = "/.netlify/functions/suspension-notice";
+const registerUserUrl = "/.netlify/functions/register-user";
 const reminderSubscriptionsUrl = "/.netlify/functions/reminder-subscriptions";
 
 const loginGate = document.querySelector("#loginGate");
@@ -12,6 +13,9 @@ const signInForm = document.querySelector("#signInForm");
 const passwordRecoveryForm = document.querySelector("#passwordRecoveryForm");
 const passwordUpdateForm = document.querySelector("#passwordUpdateForm");
 const signUpForm = document.querySelector("#signUpForm");
+const profileCompletionForm = document.querySelector("#profileCompletionForm");
+const signupSubmitButton = signUpForm.querySelector('button[type="submit"]');
+const signupCaptcha = document.querySelector("#signupCaptcha");
 const authTitle = document.querySelector("#loginTitle");
 const authCopy = document.querySelector(".auth-copy");
 const authFootnote = document.querySelector("#authFootnote");
@@ -38,6 +42,11 @@ let appLoaded = false;
 let appLoading;
 let sessionCheckTimer;
 let isPasswordRecovery = false;
+let signupEnabled = false;
+let turnstileSiteKey = "";
+let turnstileWidgetId = null;
+let turnstileToken = "";
+let turnstileScriptPromise;
 
 function setAuthStatus(message, isError = false) {
   authStatus.textContent = message;
@@ -298,16 +307,23 @@ function showAuthForms(mode = "signIn") {
   passwordRecoveryForm.hidden = mode !== "passwordRecovery";
   passwordUpdateForm.hidden = mode !== "passwordUpdate";
   signUpForm.hidden = mode !== "signUp";
+  profileCompletionForm.hidden = mode !== "profileCompletion";
   authTitle.textContent = mode === "passwordRecovery"
     ? "Récupérez votre compte"
     : mode === "passwordUpdate"
       ? "Choisissez un nouveau mot de passe"
-      : "Connectez-vous pour réviser";
+      : mode === "profileCompletion"
+        ? "Complétez votre profil"
+        : "Connectez-vous pour réviser";
   authCopy.textContent = mode === "passwordRecovery"
     ? "Saisissez l’adresse e-mail associée à votre compte pour recevoir un lien de réinitialisation."
     : mode === "passwordUpdate"
       ? "Choisissez un nouveau mot de passe pour votre compte."
-      : "Créez un compte ou connectez-vous. La confirmation de votre adresse e-mail est nécessaire pour accéder au QCM.";
+      : mode === "signUp"
+        ? "Les coordonnées saisies sont contrôlées avant la création du compte et l’accès au QCM."
+        : mode === "profileCompletion"
+          ? "Votre profil doit contenir un nom, un prénom et un téléphone valides."
+          : "Connectez-vous ou créez un compte avec des coordonnées valides.";
   authFootnote.hidden = mode === "passwordRecovery" || mode === "passwordUpdate";
 }
 
@@ -327,6 +343,26 @@ function showPasswordUpdateForm(session) {
   setAuthStatus("Choisissez un nouveau mot de passe d’au moins 8 caractères.");
 }
 
+function showProfileCompletionForm(user) {
+  const metadata = user.user_metadata || {};
+  if (sessionCheckTimer) {
+    clearInterval(sessionCheckTimer);
+    sessionCheckTimer = null;
+  }
+  loginGate.hidden = false;
+  siteShell.hidden = true;
+  updateInstallButtonVisibility();
+  const firstName = document.querySelector("#profileFirstName");
+  const lastName = document.querySelector("#profileLastName");
+  const phone = document.querySelector("#profilePhone");
+  document.querySelector("#profileCompletionEmail").textContent = user.email || "E-mail absent";
+  firstName.value = typeof metadata.first_name === "string" ? metadata.first_name : "";
+  lastName.value = typeof metadata.last_name === "string" ? metadata.last_name : "";
+  phone.value = typeof metadata.phone === "string" ? metadata.phone : (user.phone || "");
+  showAuthForms("profileCompletion");
+  setAuthStatus("Complétez votre profil pour accéder au QCM.");
+}
+
 function loadScript(src, integrity) {
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -337,6 +373,71 @@ function loadScript(src, integrity) {
     script.onerror = () => reject(new Error("La bibliothèque de connexion Supabase n’a pas pu être chargée."));
     document.head.append(script);
   });
+}
+
+function loadTurnstileApi() {
+  if (window.turnstile && typeof window.turnstile.render === "function") {
+    return Promise.resolve();
+  }
+  if (!turnstileScriptPromise) {
+    turnstileScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("La protection anti-robot n’a pas pu être chargée."));
+      document.head.append(script);
+    });
+  }
+  return turnstileScriptPromise;
+}
+
+async function prepareSignupCaptcha() {
+  signupSubmitButton.disabled = true;
+  if (!signupEnabled || !turnstileSiteKey) {
+    setAuthStatus("L’inscription sécurisée n’est pas configurée. Contactez l’administrateur.", true);
+    return;
+  }
+
+  try {
+    await loadTurnstileApi();
+    if (turnstileWidgetId !== null) {
+      window.turnstile.reset(turnstileWidgetId);
+      return;
+    }
+
+    turnstileWidgetId = window.turnstile.render(signupCaptcha, {
+      sitekey: turnstileSiteKey,
+      action: "signup",
+      callback: (token) => {
+        turnstileToken = token;
+        signupSubmitButton.disabled = false;
+        setAuthStatus("");
+      },
+      "expired-callback": () => {
+        turnstileToken = "";
+        signupSubmitButton.disabled = true;
+        setAuthStatus("La vérification anti-robot a expiré. Recommencez-la.", true);
+      },
+      "error-callback": () => {
+        turnstileToken = "";
+        signupSubmitButton.disabled = true;
+        setAuthStatus("La vérification anti-robot a échoué. Réessayez.", true);
+      }
+    });
+  } catch (error) {
+    setAuthStatus(error.message, true);
+    console.error(error);
+  }
+}
+
+function resetSignupCaptcha() {
+  turnstileToken = "";
+  signupSubmitButton.disabled = true;
+  if (window.turnstile && turnstileWidgetId !== null) {
+    window.turnstile.reset(turnstileWidgetId);
+  }
 }
 
 async function loadQuizApp() {
@@ -376,7 +477,19 @@ async function establishServerSession(session) {
     throw new Error("Votre session a expiré. Reconnectez-vous.");
   }
   if (response.status === 403) {
-    throw new Error(await readResponseError(response, "Votre compte ne peut pas accéder au site."));
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      result = {};
+    }
+    const accessError = new Error(
+      typeof result.error === "string" ? result.error : "Votre compte ne peut pas accéder au site."
+    );
+    if (typeof result.code === "string") {
+      accessError.code = result.code;
+    }
+    throw accessError;
   }
   if (!response.ok) {
     throw new Error("Netlify n’a pas pu valider votre session.");
@@ -438,6 +551,15 @@ async function handleSession(session) {
     }
     sessionCheckTimer = setInterval(() => { void checkCurrentSession(); }, 5 * 60 * 1000);
   } catch (error) {
+    if (error.code === "invalid_profile") {
+      showProfileCompletionForm(user);
+      return;
+    }
+    if (error.code === "email_not_confirmed") {
+      showAuthForms("signIn");
+      setAuthStatus("La confirmation de votre adresse e-mail est requise. Pour un ancien compte, contactez l’administrateur afin de régulariser la vérification.", true);
+      return;
+    }
     setAuthStatus(error.message, true);
     console.error(error);
   }
@@ -451,7 +573,13 @@ async function checkCurrentSession() {
   try {
     await establishServerSession(currentSession);
   } catch (error) {
-    const message = error.message;
+    if (error.code === "invalid_profile") {
+      showProfileCompletionForm(currentSession.user);
+      return;
+    }
+    const message = error.code === "email_not_confirmed"
+      ? "La confirmation de votre adresse e-mail est requise. Contactez l’administrateur pour régulariser ce compte."
+      : error.message;
     siteShell.hidden = true;
     loginGate.hidden = false;
     updateInstallButtonVisibility();
@@ -479,6 +607,11 @@ async function readResponseError(response, fallback) {
 
 function isValidPhone(phone) {
   return /^\+[1-9][0-9]{7,14}$/.test(phone);
+}
+
+function isValidName(name) {
+  return name.length > 0 && name.length <= 80 &&
+    !/[\u0000-\u001f\u007f]/u.test(name) && /\p{L}/u.test(name);
 }
 
 async function signOut() {
@@ -509,6 +642,10 @@ async function submitSignIn(event) {
       password
     });
     if (error) {
+      if (error.code === "email_not_confirmed" || /email not confirmed/i.test(error.message || "")) {
+        setAuthStatus("Confirmez votre adresse e-mail avec le lien reçu avant de vous connecter.", true);
+        return;
+      }
       if (error.code === "user_banned" || /user is banned/i.test(error.message || "")) {
         try {
           const response = await fetch(suspensionNoticeUrl, {
@@ -608,13 +745,16 @@ async function submitPasswordUpdate(event) {
 
 async function submitSignUp(event) {
   event.preventDefault();
-  const button = signUpForm.querySelector('button[type="submit"]');
   const form = new FormData(signUpForm);
   const firstName = String(form.get("firstName")).trim();
   const lastName = String(form.get("lastName")).trim();
   const email = String(form.get("email")).trim();
   const phone = String(form.get("phone")).trim();
   const password = String(form.get("password"));
+  if (!signupEnabled) {
+    setAuthStatus("L’inscription sécurisée n’est pas configurée. Contactez l’administrateur.", true);
+    return;
+  }
   if (!firstName || !lastName) {
     setAuthStatus("Saisissez votre prénom et votre nom.", true);
     return;
@@ -623,36 +763,85 @@ async function submitSignUp(event) {
     setAuthStatus("Saisissez un numéro au format international, par exemple +33612345678.", true);
     return;
   }
+  if (!turnstileToken) {
+    setAuthStatus("Validez la vérification anti-robot avant de créer votre compte.", true);
+    return;
+  }
+  if (password.length < 8 || password.length > 1024) {
+    setAuthStatus("Le mot de passe doit contenir entre 8 et 1 024 caractères.", true);
+    return;
+  }
 
-  button.disabled = true;
+  signupSubmitButton.disabled = true;
   setAuthStatus("Création du compte…");
   try {
-    const { data, error } = await supabaseClient.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          first_name: firstName,
-          last_name: lastName,
-          phone
-        },
-        emailRedirectTo: window.location.origin
-      }
+    const response = await fetch(registerUserUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        firstName,
+        lastName,
+        email,
+        phone,
+        password,
+        turnstileToken
+      })
     });
-    if (error) {
-      setAuthStatus(error.message, true);
-      return;
-    }
-    if (data.session) {
-      await handleSession(data.session);
+    if (!response.ok) {
+      setAuthStatus(await readResponseError(response, "La création du compte a échoué."), true);
       return;
     }
 
     signUpForm.reset();
     showAuthForms("signIn");
+    document.querySelector("#signInEmail").value = email;
     setAuthStatus("Compte créé. Confirmez votre adresse e-mail avec le lien reçu, puis connectez-vous.");
   } catch (error) {
     setAuthStatus("La création du compte a échoué. Vérifiez votre réseau et réessayez.", true);
+    console.error(error);
+  } finally {
+    resetSignupCaptcha();
+  }
+}
+
+async function submitProfileCompletion(event) {
+  event.preventDefault();
+  const form = new FormData(profileCompletionForm);
+  const firstName = String(form.get("firstName")).trim();
+  const lastName = String(form.get("lastName")).trim();
+  const phone = String(form.get("phone")).trim();
+  if (!isValidName(firstName) || !isValidName(lastName)) {
+    setAuthStatus("Saisissez un prénom et un nom valides de 80 caractères maximum.", true);
+    return;
+  }
+  if (!isValidPhone(phone)) {
+    setAuthStatus("Saisissez un numéro au format international, par exemple +33612345678.", true);
+    return;
+  }
+
+  const button = profileCompletionForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  setAuthStatus("Enregistrement du profil…");
+  try {
+    const { error } = await supabaseClient.auth.updateUser({
+      data: { first_name: firstName, last_name: lastName, phone }
+    });
+    if (error) {
+      setAuthStatus(error.message, true);
+      return;
+    }
+    const { data, error: sessionError } = await supabaseClient.auth.getSession();
+    if (sessionError) {
+      setAuthStatus(sessionError.message, true);
+      return;
+    }
+    if (!data.session) {
+      setAuthStatus("Votre session a expiré. Reconnectez-vous.", true);
+      return;
+    }
+    await handleSession(data.session);
+  } catch (error) {
+    setAuthStatus("La mise à jour du profil a échoué. Réessayez.", true);
     console.error(error);
   } finally {
     button.disabled = false;
@@ -687,6 +876,9 @@ async function loadSupabaseConfiguration() {
     return;
   }
   vapidPublicKey = typeof config.vapidPublicKey === "string" ? config.vapidPublicKey : "";
+  turnstileSiteKey = typeof config.turnstileSiteKey === "string" ? config.turnstileSiteKey : "";
+  signupEnabled = config.signupEnabled === true;
+  signupSubmitButton.disabled = true;
 
   try {
     await loadScript(
@@ -946,10 +1138,22 @@ function bindEvents() {
   passwordRecoveryForm.addEventListener("submit", submitPasswordRecovery);
   passwordUpdateForm.addEventListener("submit", submitPasswordUpdate);
   signUpForm.addEventListener("submit", submitSignUp);
+  profileCompletionForm.addEventListener("submit", submitProfileCompletion);
+  document.querySelector("#profileCompletionSignOut").addEventListener("click", async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      setAuthStatus(error.message, true);
+      console.error(error);
+    }
+  });
   saveReminderButton.addEventListener("click", () => { void saveReminderSettings(); });
   disableReminderButton.addEventListener("click", () => { void disableReminderSettings(); });
 
-  document.querySelector("#showSignUp").addEventListener("click", () => showAuthForms("signUp"));
+  document.querySelector("#showSignUp").addEventListener("click", () => {
+    showAuthForms("signUp");
+    void prepareSignupCaptcha();
+  });
   document.querySelector("#showSignIn").addEventListener("click", () => showAuthForms("signIn"));
   document.querySelector("#showPasswordRecovery").addEventListener("click", () => {
     document.querySelector("#recoveryEmail").value = document.querySelector("#signInEmail").value.trim();
