@@ -115,3 +115,26 @@ test("stores a verified user's daily time and timezone", async () => {
   assert.equal(savedRow.reminder_minute, 585);
   assert.equal(savedRow.timezone, "Europe/Paris");
 });
+
+test("accepts Microsoft Edge push endpoints", async () => {
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.pathname === "/auth/v1/user") {
+      return verifiedUserResponse();
+    }
+    if (options.method === "POST") {
+      return new Response(null, { status: 201 });
+    }
+    return Response.json([]);
+  };
+
+  const response = await handler(request({
+    subscription: {
+      endpoint: "https://wns2-1.notify.windows.com/w/?token=test-token",
+      keys: { p256dh: Buffer.alloc(65, 1).toString("base64url"), auth: Buffer.alloc(16, 2).toString("base64url") }
+    },
+    reminderMinute: 600,
+    timezone: "Europe/Paris"
+  }));
+  assert.equal(response.status, 200);
+});

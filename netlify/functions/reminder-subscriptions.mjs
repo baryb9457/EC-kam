@@ -11,7 +11,8 @@ const tableUrl = "revision_reminder_subscriptions";
 const allowedPushHosts = [
   "fcm.googleapis.com",
   "push.services.mozilla.com",
-  "push.apple.com"
+  "push.apple.com",
+  "notify.windows.com"
 ];
 
 function databaseHeaders(config, prefer) {
