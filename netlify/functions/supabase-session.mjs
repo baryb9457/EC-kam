@@ -40,7 +40,13 @@ export default async function handler(request) {
     return jsonResponse({ error: "Your email address must be verified." }, 403);
   }
   if (isSupabaseUserBanned(user)) {
-    return jsonResponse({ error: "Ce compte a été suspendu par un administrateur.", code: "account_suspended" }, 403);
+    const reason = typeof user.app_metadata?.suspension_reason === "string"
+      ? user.app_metadata.suspension_reason.trim()
+      : "";
+    const error = reason
+      ? `Ce compte a été suspendu par un administrateur. Motif : ${reason}`
+      : "Ce compte a été suspendu par un administrateur.";
+    return jsonResponse({ error, code: "account_suspended" }, 403);
   }
 
   const expiry = getTokenExpiry(accessToken);

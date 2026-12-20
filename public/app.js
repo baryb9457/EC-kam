@@ -10,7 +10,7 @@ const questions = [
   {
     id: "liberte-ddhc",
     category: "Valeurs",
-    question: "Que signifie la liberté au sens de l'article 4 de la Déclaration des droits de l'homme et du citoyen de 1789 ?",
+    question: "Comment l'article 4 de la Déclaration des droits de l'homme et du citoyen de 1789 définit-il la liberté ?",
     choices: ["Pouvoir faire tout ce qui ne nuit pas à autrui", "Pouvoir agir sans aucune règle", "Pouvoir imposer ses opinions aux autres", "Pouvoir choisir les lois que l'on respecte"],
     answer: 0,
     explanation: "La liberté consiste à faire tout ce qui ne nuit pas à autrui, dans le cadre défini par la loi."
@@ -509,7 +509,7 @@ const questions = [
     question: "Combien la France compte-t-elle de régions en incluant l'outre-mer ?",
     choices: ["18", "13", "27", "101"],
     answer: 0,
-    explanation: "Le livret compte 13 régions métropolitaines et 5 régions d'outre-mer, soit 18 au total."
+    explanation: "La France compte 13 régions métropolitaines et 5 régions d'outre-mer, soit 18 régions."
   },
   {
     id: "union-europeenne-naissance",
@@ -522,7 +522,7 @@ const questions = [
   {
     id: "union-europeenne-membres",
     category: "Institutions",
-    question: "Combien l'Union européenne compte-t-elle d'États membres dans le livret de 2026 ?",
+    question: "Combien l'Union européenne compte-t-elle d'États membres ?",
     choices: ["27", "15", "18", "50"],
     answer: 0,
     explanation: "L'Union européenne compte 27 États membres."
@@ -725,7 +725,7 @@ const questions = [
     question: "Depuis quelle année le service militaire n'est-il plus obligatoire en France ?",
     choices: ["Depuis 1997", "Depuis 1945", "Depuis 1958", "Depuis 2002"],
     answer: 0,
-    explanation: "Le livret indique que le service militaire obligatoire a pris fin en 1997."
+    explanation: "Le service militaire obligatoire a pris fin en 1997."
   },
   {
     id: "clovis",
@@ -1002,7 +1002,7 @@ const questions = [
   {
     id: "coupes-monde-football",
     category: "Culture et patrimoine",
-    question: "En quelles années l'équipe de France masculine a-t-elle remporté la Coupe du monde de football mentionnée dans le livret ?",
+    question: "En quelles années l'équipe de France masculine a-t-elle remporté la Coupe du monde de football ?",
     choices: ["En 1998 et en 2018", "En 1982 et en 2006", "En 2002 et en 2010", "En 1978 et en 2022"],
     answer: 0,
     explanation: "Les Bleus ont remporté la Coupe du monde en 1998 puis en 2018."

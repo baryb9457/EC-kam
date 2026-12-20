@@ -72,6 +72,7 @@ async function countUsers(config) {
 
 function userSummary(user) {
   const metadata = user.user_metadata || {};
+  const appMetadata = user.app_metadata || {};
   return {
     id: user.id,
     email: user.email || "",
@@ -81,8 +82,28 @@ function userSummary(user) {
     emailConfirmed: Boolean(user.email_confirmed_at),
     createdAt: user.created_at || null,
     lastSignInAt: user.last_sign_in_at || null,
-    bannedUntil: user.banned_until || null
+    bannedUntil: user.banned_until || null,
+    suspensionReason: typeof appMetadata.suspension_reason === "string" ? appMetadata.suspension_reason : ""
   };
+}
+
+async function getAdminTargetUser(userId, config) {
+  const response = await fetch(`${config.url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    headers: adminHeaders(config)
+  });
+  if (response.status === 404) {
+    return { errorResponse: jsonResponse({ error: "User not found." }, 404) };
+  }
+  if (!response.ok) {
+    return { errorResponse: jsonResponse({ error: "Supabase could not retrieve this user." }, 502) };
+  }
+
+  const result = await response.json();
+  const user = result.user || result;
+  if (!user || typeof user !== "object" || user.id !== userId) {
+    return { errorResponse: jsonResponse({ error: "Supabase returned an invalid user." }, 502) };
+  }
+  return { user };
 }
 
 export default async function handler(request) {
@@ -141,17 +162,47 @@ export default async function handler(request) {
 
   if (!body || typeof body !== "object" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.userId || "") ||
-      !["suspend", "restore"].includes(body.action)) {
+      !["suspend", "restore", "updateReason"].includes(body.action)) {
     return jsonResponse({ error: "Invalid user action." }, 400);
   }
   if (body.userId === adminUser.id) {
     return jsonResponse({ error: "The administrator cannot change their own access." }, 400);
   }
 
+  if ((body.action === "suspend" || body.action === "updateReason") &&
+      (typeof body.reason !== "string" || !body.reason.trim() || body.reason.trim().length > 1000)) {
+    return jsonResponse({ error: "Enter a suspension reason of at most 1,000 characters." }, 400);
+  }
+
+  const targetResult = await getAdminTargetUser(body.userId, config);
+  if (targetResult.errorResponse) {
+    return targetResult.errorResponse;
+  }
+
+  const updates = { app_metadata: { ...(targetResult.user.app_metadata || {}) } };
+  if (body.action === "updateReason") {
+    const bannedUntil = Date.parse(targetResult.user.banned_until || "");
+    if (!Number.isFinite(bannedUntil) || bannedUntil <= Date.now()) {
+      return jsonResponse({ error: "A suspension reason can only be changed for a suspended account." }, 400);
+    }
+  }
+
+  if (body.action === "suspend" || body.action === "updateReason") {
+    updates.app_metadata.suspension_reason = body.reason.trim();
+  } else if (body.action === "restore") {
+    delete updates.app_metadata.suspension_reason;
+  }
+
+  if (body.action === "suspend") {
+    updates.ban_duration = "876000h";
+  } else if (body.action === "restore") {
+    updates.ban_duration = "none";
+  }
+
   const response = await fetch(`${config.url}/auth/v1/admin/users/${encodeURIComponent(body.userId)}`, {
     method: "PUT",
     headers: adminHeaders(config),
-    body: JSON.stringify({ ban_duration: body.action === "suspend" ? "876000h" : "none" })
+    body: JSON.stringify(updates)
   });
   if (response.status === 404) {
     return jsonResponse({ error: "User not found." }, 404);
