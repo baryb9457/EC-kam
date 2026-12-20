@@ -23,8 +23,8 @@ const reminderStatus = document.querySelector("#reminderStatus");
 const reminderTime = document.querySelector("#reminderTime");
 const saveReminderButton = document.querySelector("#saveReminder");
 const disableReminderButton = document.querySelector("#disableReminder");
-const installButtons = document.querySelectorAll(".install-app-button");
-const installStatusElements = document.querySelectorAll(".install-status");
+const installButton = document.querySelector("#installAppInApp");
+const installStatus = document.querySelector("#installStatusInApp");
 
 let supabaseClient;
 let currentSession = null;
@@ -68,49 +68,46 @@ function isAppleMobileDevice() {
     (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
 }
 
-function setupInstallPrompt() {
-  const setInstallVisibility = (hidden) => {
-    installButtons.forEach((button) => { button.hidden = hidden; });
-  };
-  const setInstallStatus = (message) => {
-    installStatusElements.forEach((element) => { element.textContent = message; });
-  };
+function updateInstallButtonVisibility() {
+  const visible = !siteShell.hidden && !isInstalledApp();
+  installButton.hidden = !visible;
+  installButton.disabled = !visible;
+}
 
+function setupInstallPrompt() {
+  updateInstallButtonVisibility();
   if (isInstalledApp()) {
-    setInstallVisibility(true);
     return;
   }
-
-  setInstallVisibility(false);
 
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     deferredInstallPrompt = event;
-    setInstallVisibility(false);
+    updateInstallButtonVisibility();
   });
 
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
-    setInstallVisibility(true);
-    setInstallStatus("L’application est installée.");
+    updateInstallButtonVisibility();
+    installStatus.textContent = "L’application est installée.";
   });
 
-  installButtons.forEach((button) => button.addEventListener("click", async () => {
+  installButton.addEventListener("click", async () => {
     if (deferredInstallPrompt) {
       const prompt = deferredInstallPrompt;
       deferredInstallPrompt = null;
       await prompt.prompt();
       const result = await prompt.userChoice;
-      setInstallStatus(result.outcome === "accepted"
+      installStatus.textContent = result.outcome === "accepted"
         ? "Installation confirmée."
-        : "Vous pourrez installer l’application plus tard depuis le menu du navigateur.");
+        : "Vous pourrez installer l’application plus tard depuis le menu du navigateur.";
       return;
     }
 
-    setInstallStatus(isAppleMobileDevice()
+    installStatus.textContent = isAppleMobileDevice()
       ? "Dans Safari, touchez Partager, puis « Sur l’écran d’accueil »."
-      : "Ouvrez le menu du navigateur et choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
-  }));
+      : "Ouvrez le menu du navigateur et choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».";
+  });
 }
 
 function decodeVapidPublicKey(value) {
@@ -324,6 +321,7 @@ function showPasswordUpdateForm(session) {
 
   loginGate.hidden = false;
   siteShell.hidden = true;
+  updateInstallButtonVisibility();
   showAuthForms("passwordUpdate");
   setAuthStatus("Choisissez un nouveau mot de passe d’au moins 8 caractères.");
 }
@@ -397,6 +395,7 @@ async function handleSession(session) {
     }
     loginGate.hidden = false;
     siteShell.hidden = true;
+    updateInstallButtonVisibility();
     adminPanel.hidden = true;
     document.querySelector("#adminAccess").hidden = true;
     showAuthForms("signIn");
@@ -408,6 +407,7 @@ async function handleSession(session) {
   const user = session.user;
   loginGate.hidden = false;
   siteShell.hidden = true;
+  updateInstallButtonVisibility();
 
   if (!user.email_confirmed_at) {
     showAuthForms("signIn");
@@ -426,6 +426,7 @@ async function handleSession(session) {
     await loadQuizApp();
     loginGate.hidden = true;
     siteShell.hidden = false;
+    updateInstallButtonVisibility();
     setSessionStatus("");
     setAuthStatus("");
     void loadReminderSettings(session);
@@ -450,6 +451,7 @@ async function checkCurrentSession() {
     const message = error.message;
     siteShell.hidden = true;
     loginGate.hidden = false;
+    updateInstallButtonVisibility();
     adminPanel.hidden = true;
     document.querySelector("#adminAccess").hidden = true;
     try {

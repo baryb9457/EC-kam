@@ -203,6 +203,10 @@ a:focus-visible {
   line-height: 1.4;
 }
 
+.install-status:empty {
+  display: none;
+}
+
 .auth-shell {
   display: grid;
   min-height: 100vh;
@@ -346,15 +350,6 @@ a:focus-visible {
 
 .auth-status.is-error {
   color: #b8433d;
-}
-
-.auth-install-app-button {
-  width: 100%;
-  margin-top: 15px;
-}
-
-.install-status:empty {
-  display: none;
 }
 
 .auth-footnote {
