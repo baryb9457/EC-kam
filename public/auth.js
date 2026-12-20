@@ -536,7 +536,12 @@ async function handleSession(session) {
   try {
     const access = await establishServerSession(session);
     window.revisionCiviqueUserId = user.id;
-    document.querySelector("#accountLabel").textContent = user.email || "";
+    const displayName = [user.user_metadata?.first_name, user.user_metadata?.last_name]
+      .filter((name) => typeof name === "string")
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .join(" ");
+    document.querySelector("#accountLabel").textContent = displayName || "Mon compte";
     document.querySelector("#adminAccess").hidden = access.isAdmin !== true;
     adminPanel.hidden = true;
     await loadQuizApp();
