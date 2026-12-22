@@ -41,6 +41,7 @@ let adminHasNext = false;
 let appLoaded = false;
 let appLoading;
 let sessionCheckTimer;
+let isAdmin = false;
 let isPasswordRecovery = false;
 let signupEnabled = false;
 let turnstileSiteKey = "";
@@ -505,6 +506,7 @@ async function establishServerSession(session) {
 async function handleSession(session) {
   if (!session) {
     currentSession = null;
+    isAdmin = false;
     if (sessionCheckTimer) {
       clearInterval(sessionCheckTimer);
       sessionCheckTimer = null;
@@ -520,6 +522,9 @@ async function handleSession(session) {
   }
 
   currentSession = session;
+  isAdmin = false;
+  adminPanel.hidden = true;
+  document.querySelector("#adminAccess").hidden = true;
   const user = session.user;
   loginGate.hidden = false;
   siteShell.hidden = true;
@@ -535,6 +540,7 @@ async function handleSession(session) {
   setAuthStatus("Vérification de votre compte…");
   try {
     const access = await establishServerSession(session);
+    isAdmin = access.isAdmin === true;
     window.revisionCiviqueUserId = user.id;
     const displayName = [user.user_metadata?.first_name, user.user_metadata?.last_name]
       .filter((name) => typeof name === "string")
@@ -542,8 +548,7 @@ async function handleSession(session) {
       .filter(Boolean)
       .join(" ");
     document.querySelector("#accountLabel").textContent = displayName || "Mon compte";
-    document.querySelector("#adminAccess").hidden = access.isAdmin !== true;
-    adminPanel.hidden = true;
+    document.querySelector("#adminAccess").hidden = !isAdmin;
     await loadQuizApp();
     loginGate.hidden = true;
     siteShell.hidden = false;
@@ -576,9 +581,17 @@ async function checkCurrentSession() {
   }
 
   try {
-    await establishServerSession(currentSession);
+    const access = await establishServerSession(currentSession);
+    isAdmin = access.isAdmin === true;
+    document.querySelector("#adminAccess").hidden = !isAdmin;
+    if (!isAdmin) {
+      adminPanel.hidden = true;
+    }
   } catch (error) {
     if (error.code === "invalid_profile") {
+      isAdmin = false;
+      adminPanel.hidden = true;
+      document.querySelector("#adminAccess").hidden = true;
       showProfileCompletionForm(currentSession.user);
       return;
     }
@@ -587,6 +600,7 @@ async function checkCurrentSession() {
       : error.message;
     siteShell.hidden = true;
     loginGate.hidden = false;
+    isAdmin = false;
     updateInstallButtonVisibility();
     adminPanel.hidden = true;
     document.querySelector("#adminAccess").hidden = true;
@@ -695,7 +709,6 @@ async function submitPasswordRecovery(event) {
   const email = String(new FormData(passwordRecoveryForm).get("email")).trim();
   button.disabled = true;
   setAuthStatus("Envoi du lien de réinitialisation…");
-
   try {
     const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
       redirectTo: window.location.origin
@@ -704,7 +717,6 @@ async function submitPasswordRecovery(event) {
       setAuthStatus(error.message, true);
       return;
     }
-
     setAuthStatus("Si un compte existe pour cette adresse, un lien de réinitialisation va être envoyé.");
   } catch (error) {
     setAuthStatus("L’envoi du lien a échoué. Vérifiez votre réseau et réessayez.", true);
@@ -779,6 +791,7 @@ async function submitSignUp(event) {
 
   signupSubmitButton.disabled = true;
   setAuthStatus("Création du compte…");
+  let accountCreated = false;
   try {
     const response = await fetch(registerUserUrl, {
       method: "POST",
@@ -797,12 +810,35 @@ async function submitSignUp(event) {
       return;
     }
 
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      throw new Error("Le service d’inscription a renvoyé une réponse invalide.");
+    }
+    if (!result.created || typeof result.session?.access_token !== "string" ||
+        typeof result.session?.refresh_token !== "string") {
+      throw new Error("Le service d’inscription n’a pas renvoyé une session valide.");
+    }
+
+    accountCreated = true;
+    const { error } = await supabaseClient.auth.setSession({
+      access_token: result.session.access_token,
+      refresh_token: result.session.refresh_token
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+
     signUpForm.reset();
-    showAuthForms("signIn");
-    document.querySelector("#signInEmail").value = email;
-    setAuthStatus("Compte créé. Confirmez votre adresse e-mail avec le lien reçu, puis connectez-vous.");
+    setAuthStatus("Compte créé et connexion en cours…");
   } catch (error) {
-    setAuthStatus("La création du compte a échoué. Vérifiez votre réseau et réessayez.", true);
+    setAuthStatus(
+      accountCreated
+        ? "Votre compte a été créé, mais la connexion automatique a échoué. Connectez-vous avec vos identifiants."
+        : error.message || "La création du compte a échoué. Vérifiez votre réseau et réessayez.",
+      true
+    );
     console.error(error);
   } finally {
     resetSignupCaptcha();
@@ -1191,6 +1227,9 @@ function bindEvents() {
   });
 
   document.querySelector("#adminAccess").addEventListener("click", () => {
+    if (!isAdmin) {
+      return;
+    }
     adminPanel.hidden = !adminPanel.hidden;
     if (!adminPanel.hidden) {
       loadAdminUsers(1);

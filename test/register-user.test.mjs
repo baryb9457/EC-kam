@@ -118,7 +118,7 @@ test("does not create accounts when Turnstile rejects the token", async () => {
   assert.equal(createdUser, false);
 });
 
-test("sends a rate-limited signup through Supabase without bypassing email confirmation", async () => {
+test("creates a confirmed account without a confirmation email and returns a session", async () => {
   let savedUser;
   let checkedCaptchaRequest;
   globalThis.fetch = async (input, options = {}) => {
@@ -131,28 +131,52 @@ test("sends a rate-limited signup through Supabase without bypassing email confi
       checkedCaptchaRequest = new URLSearchParams(options.body);
       return Response.json({ success: true, action: "signup" });
     }
-    if (url.pathname === "/auth/v1/signup" && options.method === "POST") {
+    if (url.pathname === "/auth/v1/admin/users" && options.method === "POST") {
       savedUser = JSON.parse(options.body);
-      assert.equal(options.headers.apikey, "test-anon-key");
-      assert.equal(options.headers.Authorization, undefined);
+      assert.equal(options.headers.apikey, "test-service-role-key");
+      assert.equal(options.headers.Authorization, "Bearer test-service-role-key");
       return Response.json({
-        id: "123e4567-e89b-12d3-a456-426614174000",
+        user: {
+          id: "123e4567-e89b-12d3-a456-426614174000",
+          email: "student@example.com",
+          email_confirmed_at: "2026-12-20T00:00:00.000Z"
+        }
+      });
+    }
+    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
+      assert.equal(options.headers.apikey, "test-anon-key");
+      assert.deepEqual(JSON.parse(options.body), {
         email: "student@example.com",
-        email_confirmed_at: null
+        password: "correct-password"
+      });
+      return Response.json({
+        access_token: "new-user-access-token",
+        refresh_token: "new-user-refresh-token",
+        user: { id: "123e4567-e89b-12d3-a456-426614174000" }
       });
     }
     throw new Error(`Unexpected request: ${url.pathname}`);
   };
 
   const response = await handler(request(signupBody()), { ip: "203.0.113.8" });
+  const result = await response.json();
+
   assert.equal(response.status, 201);
-  assert.deepEqual(await response.json(), { created: true });
+  assert.deepEqual(result, {
+    created: true,
+    existingAccountActivated: false,
+    session: {
+      access_token: "new-user-access-token",
+      refresh_token: "new-user-refresh-token"
+    }
+  });
   assert.equal(checkedCaptchaRequest.get("secret"), "test-secret-key");
   assert.equal(checkedCaptchaRequest.get("response"), "test-captcha-token");
   assert.deepEqual(savedUser, {
     email: "student@example.com",
     password: "correct-password",
-    data: {
+    email_confirm: true,
+    user_metadata: {
       first_name: "Student",
       last_name: "Example",
       phone: "+33123456789"
@@ -160,7 +184,139 @@ test("sends a rate-limited signup through Supabase without bypassing email confi
   });
 });
 
-test("fails closed when Supabase email confirmation is disabled", async () => {
+test("explains when the address already belongs to an account", async () => {
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.pathname === "/rest/v1/rpc/consume_signup_attempt") {
+      return Response.json(true);
+    }
+    if (url.hostname === "challenges.cloudflare.com") {
+      return Response.json({ success: true, action: "signup" });
+    }
+    if (url.pathname === "/auth/v1/admin/users" && options.method === "POST") {
+      return Response.json({
+        code: "email_exists",
+        message: "A user with this email address has already been registered"
+      }, { status: 422 });
+    }
+    if (url.pathname === "/auth/v1/admin/users") {
+      return Response.json({ users: [] });
+    }
+    throw new Error(`Unexpected request: ${url.pathname}`);
+  };
+
+  const response = await handler(request(signupBody()), { ip: "203.0.113.8" });
+
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /déjà associée à un compte/);
+});
+
+test("activates a matching unconfirmed account left by an earlier signup", async () => {
+  const userId = "323e4567-e89b-12d3-a456-426614174000";
+  let activationUpdate;
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.pathname === "/rest/v1/rpc/consume_signup_attempt") {
+      return Response.json(true);
+    }
+    if (url.hostname === "challenges.cloudflare.com") {
+      return Response.json({ success: true, action: "signup" });
+    }
+    if (url.pathname === "/auth/v1/admin/users" && options.method === "POST") {
+      return Response.json({ code: "email_exists", message: "User already registered" }, { status: 422 });
+    }
+    if (url.pathname === "/auth/v1/admin/users" && options.method === undefined) {
+      assert.equal(url.searchParams.get("page"), "1");
+      assert.equal(url.searchParams.get("per_page"), "1000");
+      return Response.json({
+        users: [{
+          id: userId,
+          email: "student@example.com",
+          email_confirmed_at: null,
+          user_metadata: {
+            first_name: "Student",
+            last_name: "Example",
+            phone: "+33123456789"
+          }
+        }]
+      });
+    }
+    if (url.pathname === `/auth/v1/admin/users/${userId}` && options.method === "PUT") {
+      activationUpdate = JSON.parse(options.body);
+      return Response.json({
+        user: {
+          id: userId,
+          email: "student@example.com",
+          email_confirmed_at: "2026-12-23T00:00:00.000Z",
+          user_metadata: activationUpdate.user_metadata
+        }
+      });
+    }
+    if (url.pathname === "/auth/v1/token") {
+      return Response.json({
+        access_token: "activated-user-access-token",
+        refresh_token: "activated-user-refresh-token",
+        user: { id: userId }
+      });
+    }
+    throw new Error(`Unexpected request: ${url.pathname}`);
+  };
+
+  const response = await handler(request(signupBody()), { ip: "203.0.113.8" });
+  const result = await response.json();
+
+  assert.equal(response.status, 201);
+  assert.equal(activationUpdate.password, "correct-password");
+  assert.equal(activationUpdate.email_confirm, true);
+  assert.deepEqual(result, {
+    created: true,
+    existingAccountActivated: true,
+    session: {
+      access_token: "activated-user-access-token",
+      refresh_token: "activated-user-refresh-token"
+    }
+  });
+});
+
+test("does not activate an existing account when the profile does not match", async () => {
+  let changedAccount = false;
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.pathname === "/rest/v1/rpc/consume_signup_attempt") {
+      return Response.json(true);
+    }
+    if (url.hostname === "challenges.cloudflare.com") {
+      return Response.json({ success: true, action: "signup" });
+    }
+    if (url.pathname === "/auth/v1/admin/users" && options.method === "POST") {
+      return Response.json({ code: "email_exists", message: "User already registered" }, { status: 422 });
+    }
+    if (url.pathname === "/auth/v1/admin/users") {
+      return Response.json({
+        users: [{
+          id: "423e4567-e89b-12d3-a456-426614174000",
+          email: "student@example.com",
+          email_confirmed_at: null,
+          user_metadata: {
+            first_name: "Different",
+            last_name: "Example",
+            phone: "+33123456789"
+          }
+        }]
+      });
+    }
+    changedAccount = true;
+    throw new Error("A mismatched profile must not activate an account.");
+  };
+
+  const response = await handler(request(signupBody()), { ip: "203.0.113.8" });
+
+  assert.equal(response.status, 409);
+  assert.equal(changedAccount, false);
+});
+
+test("does not issue a session if Supabase did not confirm the new account", async () => {
+  let attemptedLogin = false;
   globalThis.fetch = async (input) => {
     const url = new URL(input);
     if (url.pathname === "/rest/v1/rpc/consume_signup_attempt") {
@@ -169,20 +325,24 @@ test("fails closed when Supabase email confirmation is disabled", async () => {
     if (url.hostname === "challenges.cloudflare.com") {
       return Response.json({ success: true, action: "signup" });
     }
-    if (url.pathname === "/auth/v1/signup") {
+    if (url.pathname === "/auth/v1/admin/users") {
       return Response.json({
-        access_token: "auto-confirmed-session",
-        refresh_token: "refresh-token",
         user: {
           id: "123e4567-e89b-12d3-a456-426614174000",
-          email_confirmed_at: "2026-12-20T00:00:00.000Z"
+          email: "student@example.com",
+          email_confirmed_at: null
         }
       });
+    }
+    if (url.pathname === "/auth/v1/token") {
+      attemptedLogin = true;
+      throw new Error("Unconfirmed accounts must not receive a session.");
     }
     throw new Error(`Unexpected request: ${url.pathname}`);
   };
 
   const response = await handler(request(signupBody()), { ip: "203.0.113.8" });
-  assert.equal(response.status, 503);
-  assert.match((await response.json()).error, /confirmation d’adresse e-mail doit être activée/);
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /n’a pas confirmé le compte créé/);
+  assert.equal(attemptedLogin, false);
 });

@@ -53,6 +53,30 @@ test("returns the suspension reason only to the authenticated account", async ()
   assert.equal(response.headers.get("set-cookie"), null);
 });
 
+test("grants the admin flag only to the configured administrator email", async () => {
+  globalThis.fetch = async () => Response.json({
+    id: "223e4567-e89b-12d3-a456-426614174000",
+    email: "student@example.com",
+    email_confirmed_at: "2026-12-19T12:00:00.000Z",
+    user_metadata: {
+      first_name: "Student",
+      last_name: "Example",
+      phone: "+33123456789"
+    },
+    banned_until: null
+  });
+
+  const response = await handler(new Request("https://unit-test.invalid/.netlify/functions/supabase-session", {
+    method: "POST",
+    headers: { Authorization: "Bearer user-access-token" }
+  }));
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(result, { authenticated: true, isAdmin: false });
+  assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+});
+
 test("refuses access when required profile data is invalid", async () => {
   globalThis.fetch = async () => Response.json({
     id: "223e4567-e89b-12d3-a456-426614174000",

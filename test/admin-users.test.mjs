@@ -75,6 +75,35 @@ test("requires a reason before suspending an account", async () => {
   assert.equal(response.status, 400);
 });
 
+test("does not expose the user list to a non-administrator", async () => {
+  let requestedAdminData = false;
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    if (url.pathname === "/auth/v1/user") {
+      return Response.json({
+        id: targetId,
+        email: "student@example.com",
+        email_confirmed_at: "2026-12-19T12:00:00.000Z",
+        user_metadata: {
+          first_name: "Student",
+          last_name: "User",
+          phone: "+33123456789"
+        }
+      });
+    }
+    requestedAdminData = true;
+    throw new Error("A non-administrator must not receive admin data.");
+  };
+
+  const response = await handler(new Request("https://unit-test.invalid/.netlify/functions/admin-users", {
+    method: "GET",
+    headers: { Authorization: "Bearer user-access-token" }
+  }));
+
+  assert.equal(response.status, 403);
+  assert.equal(requestedAdminData, false);
+});
+
 test("saves a suspension reason in protected app metadata", async () => {
   let savedUpdates;
   globalThis.fetch = async (input, options = {}) => {
