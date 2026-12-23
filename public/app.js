@@ -1397,7 +1397,7 @@ function getQuestionsToReview() {
 function showView(view) {
   const isDashboard = view === "dashboard";
   document.querySelector("#homeDashboard").hidden = !isDashboard;
-  document.querySelector(".intro").hidden = isDashboard;
+  document.querySelector(".intro").hidden = false;
   document.querySelector(".dashboard").hidden = isDashboard;
 
   const navButtons = [
